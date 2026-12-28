@@ -4,27 +4,36 @@ import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.media.AudioManager;
+import android.media.MediaPlayer;
 import android.media.ToneGenerator;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+import android.widget.FrameLayout;
+import android.widget.MediaController;
 import android.widget.Toast;
+import android.widget.VideoView;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Hosts the screen (assets/index.html) and does what a web page cannot: network, photos, player. */
 public class MainActivity extends Activity {
     private WebView web;
+    private VideoView player;
+    private FrameLayout root;
     private final ExecutorService pool = Executors.newFixedThreadPool(3);
     private ToneGenerator tone;
 
@@ -32,17 +41,25 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+        root = new FrameLayout(this);
+
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.setBackgroundColor(0xFF0B0720);
         web.addJavascriptInterface(new Bridge(), "Pom");
         web.loadUrl("file:///android_asset/index.html");
-        setContentView(web);
+        root.addView(web);
+
+        player = new VideoView(this);
+        player.setVisibility(View.GONE);
+        root.addView(player);
+
+        setContentView(root);
     }
 
     private final class Bridge {
-        /** GET a receiver address and hand the bytes back to the page as base64. */
         @JavascriptInterface
         public void get(final int id, final String address, final String user, final String pass) {
             pool.execute(() -> {
@@ -81,15 +98,41 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void play(String address) {
+        public void play(final String address, final String user, final String pass) {
             runOnUiThread(() -> {
-                Intent i = new Intent(Intent.ACTION_VIEW);
-                i.setDataAndType(Uri.parse(address), "video/*");
                 try {
-                    startActivity(Intent.createChooser(i, "PomStream"));
+                    Map<String, String> headers = new HashMap<>();
+                    if (user != null && !user.isEmpty()) {
+                        String key = Base64.encodeToString((user + ":" + pass).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+                        headers.put("Authorization", "Basic " + key);
+                    }
+                    player.setVisibility(View.VISIBLE);
+                    player.setVideoURI(Uri.parse(address), headers);
+                    MediaController mc = new MediaController(MainActivity.this);
+                    mc.setAnchorView(player);
+                    player.setMediaController(mc);
+                    player.setOnPreparedListener(mp -> player.start());
+                    player.setOnErrorListener((mp, what, extra) -> {
+                        toast("Playback error");
+                        return true;
+                    });
+                    player.setOnCompletionListener(mp -> {
+                        player.setVisibility(View.GONE);
+                    });
+                    player.requestFocus();
                 } catch (Exception e) {
                     toast("Install VLC to watch");
                 }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopPlayer() {
+            runOnUiThread(() -> {
+                try {
+                    if (player.isPlaying()) player.stopPlayback();
+                    player.setVisibility(View.GONE);
+                } catch (Exception e) {}
             });
         }
 
