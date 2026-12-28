@@ -167,19 +167,34 @@ function draw(){const q=$('find').value.toLowerCase();
   $('list').replaceChildren(...channels.filter(c=>c.servicename.toLowerCase().includes(q)).slice(0,300).map(c=>{
     const row=el('div','card ch'),info=el('div');info.append(el('b','',c.servicename),el('small','',epg[c.servicereference]||''));
     if(c.servicereference.startsWith('1:64:')){row.append(info);return row}
-    const play=el('button','r','\u25B6');play.onclick=(e)=>{e.stopPropagation();stream(c.servicereference, c.servicename)};
+    const play=el('button','r','\u25B6');play.onclick=(e)=>{e.stopPropagation();stream(c.servicereference, c.servicename, epg[c.servicereference]||'')};
     info.onclick=(e)=>{e.stopPropagation();openCtxMenu(c.servicereference, c.servicename)};
     row.append(info,play);return row}))}
-function stream(ref, title){
+function stream(ref, title, program){
   currentStreamRef=ref;
   var t = title || '';
+  var p = program || '';
   if(!t){
     for(var i=0;i<channels.length;i++){
       if(channels[i].servicereference===ref){ t=channels[i].servicename; break; }
     }
   }
-  Pom.play('http://'+cfg.ip.split(':')[0]+':8001/'+enc(ref).replace(/%3A/g,':') , cfg.user||'', cfg.pass||'', t || 'Streaming');
+  if(!p && epg[ref]) p = epg[ref];
+  Pom.play('http://'+cfg.ip.split(':')[0]+':8001/'+enc(ref).replace(/%3A/g,':') , cfg.user||'', cfg.pass||'', t || 'Streaming', p);
 }
+window.pomZap=function(dir){
+  if(!currentStreamRef)return;
+  var idx=-1;
+  for(var i=0;i<channels.length;i++){
+    if(channels[i].servicereference===currentStreamRef){idx=i;break;}
+  }
+  if(idx<0)return;
+  var ni=idx+dir;
+  if(ni<0)ni=channels.length-1;
+  if(ni>=channels.length)ni=0;
+  var c=channels[ni];
+  stream(c.servicereference, c.servicename, epg[c.servicereference]||'');
+};
 const nowPlaying=run(async()=>{const s=await api('/api/statusinfo');$('now').textContent='\u25CF On TV: '+(s.currservice_station||s.currservice_name||'-')});
 
 function gauge(db,pct){const NS='http://www.w3.org/2000/svg',g=$('gauge');g.replaceChildren();
@@ -240,7 +255,7 @@ const openStreamInfo=async(ref, name)=>{
   }catch(e){ $('stNowTitle').textContent='EPG error'; }
 };
 function closeStreamInfo(){$('streamPage').classList.remove('on')}
-function startStream(){if(currentStreamRef){stream(currentStreamRef, currentChannelName);closeStreamInfo();}}
+function startStream(){if(currentStreamRef){stream(currentStreamRef, currentChannelName, '');closeStreamInfo();}}
 const zapChannel=run(async()=>{
   if(!currentStreamRef)return;
   say('Zapping to '+currentChannelName+'...');
@@ -267,7 +282,7 @@ const ctxAction=run(async(kind)=>{
     say('TV: '+ctxName);
     setTimeout(nowPlaying, 1500);
   }
-  else if(kind==='stream'){ stream(ctxRef, ctxName); }
+  else if(kind==='stream'){ stream(ctxRef, ctxName, ''); }
 });
 
 $('send').onclick=run(async()=>{const t=$('text').value.trim();if(!t)return;await api('/api/message?type=1&timeout=10&text='+enc(t));say('Sent');$('text').value=''});
