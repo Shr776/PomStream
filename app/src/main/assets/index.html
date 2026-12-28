@@ -44,7 +44,6 @@ section{display:none}section.on{display:block}
 #streamPage .zapBtn{width:100%;padding:18px;font-size:18px;border-radius:18px;background:#ff1f4f;color:#fff;font-weight:700;margin-top:12px}
 #streamPage .zapBtn:active{background:#cc0033}
 #streamPage .backBtn{background:#333;color:#fff;padding:12px;border-radius:12px;font-size:15px}
-/* context menu */
 #ctxMenu{position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:200;display:none;align-items:center;justify-content:center;padding:20px}
 #ctxMenu.on{display:flex}
 #ctxMenu .menuBox{background:#1a1230;border:2px solid var(--r);border-radius:18px;padding:8px;min-width:260px;box-shadow:0 0 24px #ff1f4f88}
@@ -97,7 +96,6 @@ section{display:none}section.on{display:block}
   </div>
 </div>
 
-<!-- Context menu -->
 <div id="ctxMenu" onclick="closeCtxMenu()">
   <div class="menuBox" onclick="event.stopPropagation()">
     <div class="menuTitle" id="ctxTitle">Channel</div>
@@ -169,11 +167,20 @@ function draw(){const q=$('find').value.toLowerCase();
   $('list').replaceChildren(...channels.filter(c=>c.servicename.toLowerCase().includes(q)).slice(0,300).map(c=>{
     const row=el('div','card ch'),info=el('div');info.append(el('b','',c.servicename),el('small','',epg[c.servicereference]||''));
     if(c.servicereference.startsWith('1:64:')){row.append(info);return row}
-    const play=el('button','r','\u25B6');play.onclick=(e)=>{e.stopPropagation();stream(c.servicereference)};
+    const play=el('button','r','\u25B6');play.onclick=(e)=>{e.stopPropagation();stream(c.servicereference, c.servicename, epg[c.servicereference]||'')};
     info.onclick=(e)=>{e.stopPropagation();openCtxMenu(c.servicereference, c.servicename)};
     row.append(info,play);return row}))}
-function stream(ref){currentStreamRef=ref;
-  Pom.play('http://'+cfg.ip.split(':')[0]+':8001/'+enc(ref).replace(/%3A/g,':') , cfg.user||'', cfg.pass||'')}
+function stream(ref, title, program){
+  currentStreamRef=ref;
+  var t = title || '';
+  var p = program || '';
+  if(!t){
+    for(var i=0;i<channels.length;i++){
+      if(channels[i].servicereference===ref){ t=channels[i].servicename; break; }
+    }
+  }
+  Pom.play('http://'+cfg.ip.split(':')[0]+':8001/'+enc(ref).replace(/%3A/g,':') , cfg.user||'', cfg.pass||'', t || 'Streaming', p);
+}
 const nowPlaying=run(async()=>{const s=await api('/api/statusinfo');$('now').textContent='\u25CF On TV: '+(s.currservice_station||s.currservice_name||'-')});
 
 function gauge(db,pct){const NS='http://www.w3.org/2000/svg',g=$('gauge');g.replaceChildren();
@@ -234,7 +241,7 @@ const openStreamInfo=async(ref, name)=>{
   }catch(e){ $('stNowTitle').textContent='EPG error'; }
 };
 function closeStreamInfo(){$('streamPage').classList.remove('on')}
-function startStream(){if(currentStreamRef){stream(currentStreamRef);closeStreamInfo();}}
+function startStream(){if(currentStreamRef){stream(currentStreamRef, currentChannelName, '');closeStreamInfo();}}
 const zapChannel=run(async()=>{
   if(!currentStreamRef)return;
   say('Zapping to '+currentChannelName+'...');
@@ -261,7 +268,7 @@ const ctxAction=run(async(kind)=>{
     say('TV: '+ctxName);
     setTimeout(nowPlaying, 1500);
   }
-  else if(kind==='stream'){ stream(ctxRef); }
+  else if(kind==='stream'){ stream(ctxRef, ctxName, ''); }
 });
 
 $('send').onclick=run(async()=>{const t=$('text').value.trim();if(!t)return;await api('/api/message?type=1&timeout=10&text='+enc(t));say('Sent');$('text').value=''});
