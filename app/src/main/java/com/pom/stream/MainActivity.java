@@ -1,7 +1,6 @@
 package com.pom.stream;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.Color;
@@ -19,8 +18,6 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -43,11 +40,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private VLCVideoLayout vlcLayout;
     private FrameLayout playerOverlay;
-    private LinearLayout topBar;
     private TextView playerTitle;
-    private TextView playerProgram;
-    private ProgressBar progressBar;
-    private LinearLayout controlsPanel;
     private LibVLC libVLC;
     private MediaPlayer vlcPlayer;
     private FrameLayout root;
@@ -55,7 +48,6 @@ public class MainActivity extends Activity {
     private ToneGenerator tone;
     private Handler handler = new Handler();
     private Runnable hideOverlayRunnable;
-    private boolean controlsVisible = false;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -76,69 +68,31 @@ public class MainActivity extends Activity {
         vlcLayout.setVisibility(View.GONE);
         root.addView(vlcLayout);
 
-        // ===== OSD OVERLAY =====
+        // OSD overlay (simple)
         playerOverlay = new FrameLayout(this);
         playerOverlay.setVisibility(View.GONE);
-        playerOverlay.setBackgroundColor(0x66000000); // نیمه‌شفاف تیره
-
-        // Top panel: title + program + progress
-        topBar = new LinearLayout(this);
-        topBar.setOrientation(LinearLayout.VERTICAL);
-        topBar.setBackgroundColor(0xAA000000);
-        topBar.setPadding(40, 40, 40, 30);
+        playerOverlay.setBackgroundColor(Color.TRANSPARENT);
 
         playerTitle = new TextView(this);
         playerTitle.setTextColor(Color.WHITE);
-        playerTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
-        topBar.addView(playerTitle);
+        playerTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        playerTitle.setPadding(40, 40, 40, 40);
+        playerTitle.setBackgroundColor(0xAA000000);
 
-        playerProgram = new TextView(this);
-        playerProgram.setTextColor(0xFFBBBBBB);
-        playerProgram.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        playerProgram.setPadding(0, 10, 0, 0);
-        topBar.addView(playerProgram);
-
-        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progressBar.setMax(100);
-        progressBar.setProgress(40);
-        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 12);
-        pbLp.setMargins(0, 15, 0, 0);
-        progressBar.setLayoutParams(pbLp);
-        topBar.addView(progressBar);
-
-        playerOverlay.addView(topBar, new FrameLayout.LayoutParams(
+        FrameLayout.LayoutParams titleLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP
-        ));
+                Gravity.TOP);
+        playerOverlay.addView(playerTitle, titleLp);
 
-        // Bottom controls: Audio, Info, Menu, Subtitle, Close
-        controlsPanel = new LinearLayout(this);
-        controlsPanel.setOrientation(LinearLayout.HORIZONTAL);
-        controlsPanel.setBackgroundColor(0xCC000000);
-        controlsPanel.setPadding(20, 20, 20, 20);
-        controlsPanel.setVisibility(View.GONE);
-        controlsPanel.setGravity(Gravity.CENTER);
-
-        addControlButton("🎵 Audio", v -> showTrackDialog(true));
-        addControlButton("ℹ Info", v -> showInfoDialog());
-        addControlButton("☰ Menu", v -> showAspectDialog());
-        addControlButton("💬 Sub", v -> showTrackDialog(false));
-        addControlButton("✕ Close", v -> stopPlayer());
-
-        playerOverlay.addView(controlsPanel, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM
-        ));
-
-        playerOverlay.setOnClickListener(v -> toggleControls());
+        playerOverlay.setOnClickListener(v -> {
+            playerOverlay.setVisibility(View.GONE);
+            if (hideOverlayRunnable != null) handler.removeCallbacks(hideOverlayRunnable);
+        });
 
         root.addView(playerOverlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-        ));
+                FrameLayout.LayoutParams.MATCH_PARENT));
 
         ArrayList<String> args = new ArrayList<>();
         args.add("-vvv");
@@ -148,94 +102,21 @@ public class MainActivity extends Activity {
         setContentView(root);
     }
 
-    private void addControlButton(String label, View.OnClickListener listener) {
-        TextView btn = new TextView(this);
-        btn.setText(label);
-        btn.setTextColor(Color.WHITE);
-        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        btn.setPadding(25, 15, 25, 15);
-        btn.setBackgroundColor(0x44FFFFFF);
-        btn.setOnClickListener(listener);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        lp.setMargins(5, 0, 5, 0);
-        btn.setLayoutParams(lp);
-        controlsPanel.addView(btn);
-    }
-
-    private void toggleControls() {
-        controlsVisible = !controlsVisible;
-        controlsPanel.setVisibility(controlsVisible ? View.VISIBLE : View.GONE);
-        if (controlsVisible) {
-            if (hideOverlayRunnable != null) handler.removeCallbacks(hideOverlayRunnable);
-        } else {
-            scheduleHide();
-        }
-    }
-
-    private void scheduleHide() {
-        if (hideOverlayRunnable != null) handler.removeCallbacks(hideOverlayRunnable);
-        hideOverlayRunnable = () -> {
-            playerOverlay.setVisibility(View.GONE);
-            controlsPanel.setVisibility(View.GONE);
-            controlsVisible = false;
-        };
-        handler.postDelayed(hideOverlayRunnable, 5000);
-    }
-
-    private void showOverlay(String title, String program) {
+    private void showOverlay(String title) {
         playerTitle.setText(title);
-        playerProgram.setText(program != null ? program : "");
         playerOverlay.setVisibility(View.VISIBLE);
-        controlsPanel.setVisibility(View.GONE);
-        controlsVisible = false;
-        scheduleHide();
-    }
-
-    private void showTrackDialog(boolean audio) {
-        try {
-            MediaPlayer.TrackDescription[] tracks = audio
-                    ? vlcPlayer.getAudioTracks()
-                    : vlcPlayer.getSpuTracks();
-            if (tracks == null || tracks.length == 0) {
-                toast(audio ? "No audio tracks" : "No subtitles");
-                return;
-            }
-            String[] names = new String[tracks.length];
-            for (int i = 0; i < tracks.length; i++) names[i] = tracks[i].name;
-            new AlertDialog.Builder(this)
-                    .setTitle(audio ? "Audio Track" : "Subtitle")
-                    .setItems(names, (dialog, which) -> {
-                        if (audio) vlcPlayer.setAudioTrack(tracks[which].id);
-                        else vlcPlayer.setSpuTrack(tracks[which].id);
-                        scheduleHide();
-                    }).show();
-        } catch (Exception e) { toast("Track error: " + e.getMessage()); }
-    }
-
-    private void showAspectDialog() {
-        String[] aspects = {"Fit", "16:9", "4:3", "Fill"};
-        String[] values = {null, "16:9", "4:3", "fill"};
-        new AlertDialog.Builder(this)
-                .setTitle("Aspect Ratio")
-                .setItems(aspects, (dialog, which) -> {
-                    try { vlcPlayer.setAspectRatio(values[which]); scheduleHide(); }
-                    catch (Exception e) { toast("Aspect error: " + e.getMessage()); }
-                }).show();
-    }
-
-    private void showInfoDialog() {
-        new AlertDialog.Builder(this)
-                .setTitle(playerTitle.getText())
-                .setMessage("Streaming via PomStream\n\nUse the web panel for full EPG details.")
-                .setPositiveButton("OK", null).show();
+        if (hideOverlayRunnable != null) handler.removeCallbacks(hideOverlayRunnable);
+        hideOverlayRunnable = () -> playerOverlay.setVisibility(View.GONE);
+        handler.postDelayed(hideOverlayRunnable, 3000);
     }
 
     private void stopPlayer() {
-        try { vlcPlayer.stop(); vlcPlayer.detachViews(); } catch (Exception e) {}
+        try {
+            vlcPlayer.stop();
+            vlcPlayer.detachViews();
+        } catch (Exception e) {}
         vlcLayout.setVisibility(View.GONE);
         playerOverlay.setVisibility(View.GONE);
-        controlsPanel.setVisibility(View.GONE);
         web.setVisibility(View.VISIBLE);
     }
 
@@ -252,10 +133,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void get(final int id, final String address, final String user, final String pass) {
             pool.execute(() -> {
-                boolean ok = false; String data = "";
+                boolean ok = false;
+                String data = "";
                 try {
                     HttpURLConnection c = (HttpURLConnection) new URL(address).openConnection();
-                    c.setConnectTimeout(6000); c.setReadTimeout(15000);
+                    c.setConnectTimeout(6000);
+                    c.setReadTimeout(15000);
                     if (!user.isEmpty()) {
                         String key = Base64.encodeToString((user + ":" + pass).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
                         c.setRequestProperty("Authorization", "Basic " + key);
@@ -268,25 +151,30 @@ public class MainActivity extends Activity {
                             data = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
                             ok = true;
                         }
-                    } else data = text("HTTP " + c.getResponseCode());
+                    } else {
+                        data = text("HTTP " + c.getResponseCode());
+                    }
                     c.disconnect();
-                } catch (Exception e) { data = text(e.getClass().getSimpleName()); }
+                } catch (Exception e) {
+                    data = text(e.getClass().getSimpleName());
+                }
                 final String js = "window.pomReply(" + id + "," + ok + ",'" + data + "')";
                 runOnUiThread(() -> web.evaluateJavascript(js, null));
             });
         }
+
         private String text(String s) {
             return Base64.encodeToString(s.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
         }
 
         @JavascriptInterface
-        public void play(final String address, final String user, final String pass,
-                         final String title, final String program) {
+        public void play(final String address, final String user, final String pass, final String title) {
             runOnUiThread(() -> {
                 try {
                     web.setVisibility(View.GONE);
                     vlcLayout.setVisibility(View.VISIBLE);
                     vlcPlayer.attachViews(vlcLayout, null, false, false);
+
                     Media media = new Media(libVLC, Uri.parse(address));
                     media.setHWDecoderEnabled(true, false);
                     if (user != null && !user.isEmpty()) {
@@ -296,10 +184,11 @@ public class MainActivity extends Activity {
                     media.addOption(":network-caching=1000");
                     media.addOption(":clock-jitter=0");
                     media.addOption(":clock-synchro=0");
+
                     vlcPlayer.setMedia(media);
                     media.release();
                     vlcPlayer.play();
-                    showOverlay(title != null ? title : "Streaming", program);
+                    showOverlay(title != null ? title : "Streaming...");
                 } catch (Exception e) {
                     toast("Play error: " + e.getMessage());
                     web.setVisibility(View.VISIBLE);
@@ -308,7 +197,10 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface public void stopPlayer() { runOnUiThread(() -> stopPlayer()); }
+        @JavascriptInterface
+        public void stopPlayer() {
+            runOnUiThread(() -> stopPlayer());
+        }
 
         @JavascriptInterface
         public void picture(String base64, boolean share) {
@@ -325,8 +217,12 @@ public class MainActivity extends Activity {
                     Intent i = new Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri)
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     runOnUiThread(() -> startActivity(Intent.createChooser(i, "Share")));
-                } else runOnUiThread(() -> toast("Saved in Pictures/PomStream"));
-            } catch (Exception e) { runOnUiThread(() -> toast("Could not save the picture")); }
+                } else {
+                    runOnUiThread(() -> toast("Saved in Pictures/PomStream"));
+                }
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("Could not save the picture"));
+            }
         }
 
         @JavascriptInterface
@@ -338,9 +234,14 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (vlcLayout.getVisibility() == View.VISIBLE) stopPlayer();
-        else super.onBackPressed();
+        if (vlcLayout.getVisibility() == View.VISIBLE) {
+            stopPlayer();
+        } else {
+            super.onBackPressed();
+        }
     }
 
-    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+    private void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
 }
