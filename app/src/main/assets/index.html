@@ -1,4 +1,8 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--r:#ff1f4f;--b:#1ea8ff;--g:#00e676;--y:#ffe000}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -20,9 +24,73 @@ section{display:none}section.on{display:block}
 .bar i{display:block;height:100%;width:0;transition:width .5s}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;text-align:center}
 .stats div{border-radius:14px;padding:10px;background:#151030;border:2px solid var(--g)}.stats b{display:block;font-size:20px;color:var(--y)}
-#shot{width:100%;border-radius:12px;display:none;margin-bottom:8px}
+#shot{width:100%;border-radius:12px;display:none;margin-bottom:8px;background:#000}
 #msg{color:var(--y);min-height:20px;text-align:center;margin-bottom:6px}
-</style></head><body>
+/* Screenshot full screen page */
+#shotPage{position:fixed;inset:0;background:#000;z-index:100;display:none;flex-direction:column}
+#shotPage.on{display:flex}
+#shotPage header{background:#100a26;padding:12px;border-bottom:2px solid var(--b);margin:0}
+#shotPage .imgWrap{flex:1;display:flex;align-items:center;justify-content:center;padding:10px;overflow:auto}
+#shotPage img{max-width:100%;max-height:100%;border-radius:8px;background:#000}
+#shotPage .actions{display:flex;gap:8px;padding:12px;background:#100a26;border-top:2px solid var(--b)}
+/* Stream info page */
+#streamPage{position:fixed;inset:0;background:#0b0720;z-index:99;display:none;flex-direction:column}
+#streamPage.on{display:flex}
+#streamPage header{background:#100a26;padding:12px;border-bottom:2px solid var(--b);margin:0}
+#streamPage .content{flex:1;overflow-y:auto;padding:12px}
+#streamPage h2{color:var(--b);font-size:20px;margin-bottom:10px}
+#streamPage .lbl{color:var(--b);font-size:13px;text-transform:uppercase;font-weight:700;margin-bottom:4px}
+#streamPage .val{color:#fff;font-size:18px;margin-bottom:14px}
+#streamPage .desc{color:#aaa;font-size:14px;margin-bottom:14px;line-height:1.4}
+#streamPage .time{color:var(--y);font-size:14px;margin-bottom:14px}
+#streamPage .streamBtn{width:100%;padding:18px;font-size:18px;border-radius:18px;background:#2196F3;color:#fff;font-weight:700;margin-top:20px}
+#streamPage .streamBtn:active{background:#1976D2}
+#streamPage .backBtn{background:#333;color:#fff;padding:12px;border-radius:12px;font-size:15px}
+</style>
+</head>
+<body>
+
+<!-- Screenshot full screen page -->
+<div id="shotPage">
+  <header>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <button onclick="closeShot()" style="background:none;color:#fff;font-size:20px;padding:4px 10px">←</button>
+      <div style="font-weight:700">Screenshot</div>
+      <div style="display:flex;gap:8px">
+        <button onclick="reloadShot()" style="background:#1ea8ff;color:#fff;padding:6px 12px;font-size:13px">Reload</button>
+        <button onclick="saveShot()" style="background:#00e676;color:#000;padding:6px 12px;font-size:13px">Save</button>
+        <button onclick="shareShot()" style="background:#ff1f4f;color:#fff;padding:6px 12px;font-size:13px">Share</button>
+      </div>
+    </div>
+  </header>
+  <div class="imgWrap"><img id="shotImg" src=""></div>
+</div>
+
+<!-- Stream info page -->
+<div id="streamPage">
+  <header>
+    <div style="display:flex;align-items:center;gap:12px">
+      <button onclick="closeStreamInfo()" style="background:none;color:#fff;font-size:20px;padding:4px 10px">←</button>
+      <div style="font-weight:700">Channel Info</div>
+    </div>
+  </header>
+  <div class="content">
+    <div class="lbl">SERVICE</div>
+    <div class="val" id="stService">-</div>
+    <div class="lbl">PROVIDER</div>
+    <div class="val" id="stProvider">-</div>
+    <div class="lbl">NOW</div>
+    <div class="val" id="stNowTitle">-</div>
+    <div class="time" id="stNowTime">-</div>
+    <div class="desc" id="stNowDesc">-</div>
+    <div class="lbl">NEXT</div>
+    <div class="val" id="stNextTitle">-</div>
+    <div class="time" id="stNextTime">-</div>
+    <div class="desc" id="stNextDesc">-</div>
+    <button class="streamBtn" id="streamBtn" onclick="startStream()">Stream current</button>
+  </div>
+</div>
+
 <header><h1>Pom<b>Stream</b></h1><div id="clock"></div></header>
 <div id="msg"></div>
 
@@ -41,9 +109,11 @@ section{display:none}section.on{display:block}
 </section>
 
 <section id="tools">
-  <div class="card"><img id="shot" alt="Receiver screen">
+  <div class="card">
+    <img id="shot" alt="Receiver screen">
     <button id="grab" style="width:100%">Take screenshot</button>
-    <div class="row" style="margin-top:8px"><button class="g" id="save">Save</button><button class="y" id="share">Share</button></div></div>
+    <div class="row" style="margin-top:8px"><button class="g" id="openShot">View</button><button class="y" id="share">Share</button></div>
+  </div>
   <div class="card"><input id="text" placeholder="Message to the TV"><button class="r" id="send" style="width:100%">Send message</button></div>
   <div class="card" id="remote"></div>
 </section>
@@ -58,7 +128,7 @@ section{display:none}section.on{display:block}
 <nav><button data-p="ch">Channels</button><button data-p="sig">Signal</button><button data-p="tools">Tools</button><button data-p="set">Settings</button></nav>
 
 <script>
-const $=id=>document.getElementById(id), wait={}; let seq=0, cfg={ip:'',user:'',pass:''}, page='set', channels=[], epg={}, shot='', peak=0, low=99, beeping=false, busy=false;
+const $=id=>document.getElementById(id), wait={}; let seq=0, cfg={ip:'',user:'',pass:''}, page='set', channels=[], epg={}, shot='', peak=0, low=99, beeping=false, busy=false, currentStreamRef=null;
 try{Object.assign(cfg,JSON.parse(localStorage.pom||'{}'))}catch(e){}
 window.pomReply=(id,ok,data)=>{const w=wait[id];delete wait[id];if(!w)return;ok?w[0](data):w[1](new Error(atob(data)))};
 const raw=path=>new Promise((yes,no)=>{wait[++seq]=[yes,no];Pom.get(seq,'http://'+cfg.ip+path,cfg.user,cfg.pass)});
@@ -81,14 +151,15 @@ function draw(){const q=$('find').value.toLowerCase();
   $('list').replaceChildren(...channels.filter(c=>c.servicename.toLowerCase().includes(q)).slice(0,300).map(c=>{
     const row=el('div','card ch'),info=el('div');info.append(el('b','',c.servicename),el('small','',epg[c.servicereference]||''));
     if(c.servicereference.startsWith('1:64:')){row.append(info);return row}
-    const play=el('button','r','\u25B6');play.onclick=()=>stream(c.servicereference);
-    info.onclick=run(async()=>{await api('/api/zap?sRef='+enc(c.servicereference));say('TV: '+c.servicename);setTimeout(nowPlaying,1500)});
+    const play=el('button','r','\u25B6');play.onclick=(e)=>{e.stopPropagation();stream(c.servicereference)};
+    info.onclick=run(async()=>{await openStreamInfo(c.servicereference, c.servicename);});
     row.append(info,play);return row}))}
-function stream(ref){const auth=cfg.user?enc(cfg.user)+':'+enc(cfg.pass)+'@':'';
-  Pom.play('http://'+auth+cfg.ip.split(':')[0]+':8001/'+enc(ref).replace(/%3A/g,':'))}
+function stream(ref){currentStreamRef=ref;
+  const auth=cfg.user?enc(cfg.user)+':'+enc(cfg.pass)+'@':'';
+  Pom.play('http://'+cfg.ip.split(':')[0]+':8001/'+enc(ref).replace(/%3A/g,':') , cfg.user||'', cfg.pass||'')}
 const nowPlaying=run(async()=>{const s=await api('/api/statusinfo');$('now').textContent='\u25CF On TV: '+(s.currservice_station||s.currservice_name||'-')});
 
-/* signal page: segmented neon arc, 0-20 dB */
+/* --- Signal page --- */
 function gauge(db,pct){const NS='http://www.w3.org/2000/svg',g=$('gauge');g.replaceChildren();
   const add=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);g.append(e);return e};
   const v=db==null?pct/100:Math.min(db/20,1);
@@ -103,9 +174,53 @@ async function poll(){if(busy||page!=='sig'||!cfg.ip||document.hidden)return;bus
     if(db!=null){peak=Math.max(peak,db);low=Math.min(low,db);$('peak').textContent=peak.toFixed(1);$('min').textContent=low.toFixed(1)}
     if(beeping&&snr>0)Pom.beep(30+snr*3)}catch(e){say('Signal: '+e.message)}busy=false}
 
-$('grab').onclick=run(async()=>{say('Grabbing...');shot=await raw('/grab?format=jpg&r=1280');$('shot').src='data:image/jpeg;base64,'+shot;$('shot').style.display='block';say('')});
-$('save').onclick=()=>shot?Pom.picture(shot,false):say('Take a screenshot first');
-$('share').onclick=()=>shot?Pom.picture(shot,true):say('Take a screenshot first');
+/* --- Screenshot page --- */
+const grabShot=async()=>{say('Grabbing...');shot=await raw('/grab?format=jpg&r=1920');$('shot').src='data:image/jpeg;base64,'+shot;$('shot').style.display='block';$('shotImg').src='data:image/jpeg;base64,'+shot;say('')};
+$('grab').onclick=run(grabShot);
+$('openShot').onclick=()=>{if(!shot){say('Take a screenshot first');return}
+  $('shotImg').src='data:image/jpeg;base64,'+shot;
+  $('shotPage').classList.add('on');};
+function closeShot(){$('shotPage').classList.remove('on')}
+const reloadShot=run(async()=>{await grabShot()});
+const saveShot=()=>shot?Pom.picture(shot,false):say('Take a screenshot first');
+const shareShot=()=>shot?Pom.picture(shot,true):say('Take a screenshot first');
+$('share').onclick=shareShot;
+
+/* --- Stream Info Page --- */
+function fmtTime(t){if(!t)return '-';try{const d=new Date(t);return d.toLocaleString('en-GB',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return t}}
+const openStreamInfo=async(ref, name)=>{
+  $('stService').textContent=name||'-';
+  $('stProvider').textContent='-';
+  $('stNowTitle').textContent='...';
+  $('stNowTime').textContent='';
+  $('stNowDesc').textContent='';
+  $('stNextTitle').textContent='...';
+  $('stNextTime').textContent='';
+  $('stNextDesc').textContent='';
+  currentStreamRef=ref;
+  $('streamPage').classList.add('on');
+  try{
+    const [now, next] = await Promise.all([
+      api('/api/epgnow?bRef='+enc(ref)).catch(()=>null),
+      api('/api/epgnext?bRef='+enc(ref)).catch(()=>null)
+    ]);
+    if(now && now.events && now.events.length){
+      const e=now.events[0];
+      $('stNowTitle').textContent=e.title||'-';
+      $('stNowTime').textContent=fmtTime(e.begin)+' - '+fmtTime(e.end);
+      $('stNowDesc').textContent=e.shortdesc||e.description||'';
+    } else { $('stNowTitle').textContent='No EPG'; }
+    if(next && next.events && next.events.length){
+      const e=next.events[0];
+      $('stNextTitle').textContent=e.title||'-';
+      $('stNextTime').textContent=fmtTime(e.begin)+' - '+fmtTime(e.end);
+      $('stNextDesc').textContent=e.shortdesc||e.description||'';
+    } else { $('stNextTitle').textContent='No EPG'; }
+  }catch(e){ $('stNowTitle').textContent='EPG error'; }
+};
+function closeStreamInfo(){$('streamPage').classList.remove('on')}
+function startStream(){if(currentStreamRef){stream(currentStreamRef);closeStreamInfo();}}
+
 $('send').onclick=run(async()=>{const t=$('text').value.trim();if(!t)return;await api('/api/message?type=1&timeout=10&text='+enc(t));say('Sent');$('text').value=''});
 [[['Power',116,'r'],['Menu',139],['EPG',358],['Info',358+0]],[['CH +',402,'g'],['\u25B2',103],['Vol +',115,'y']],[['\u25C0',105],['OK',352,'r'],['\u25B6',106]],
  [['CH -',403,'g'],['\u25BC',108],['Vol -',114,'y']],[['Exit',174],['Mute',113],['Audio',392]],[[1,2],[2,3],[3,4]],[[4,5],[5,6],[6,7]],[[7,8],[8,9],[9,10]],[['TV',377],[0,11],['Radio',385]]]
@@ -119,4 +234,6 @@ $('ip').value=cfg.ip;$('user').value=cfg.user;$('pass').value=cfg.pass;gauge(0,0
 setInterval(()=>$('clock').innerHTML=new Date().toLocaleTimeString('en-GB')+'<br>'+new Date().toLocaleDateString('en-GB'),1000);
 setInterval(poll,1000);setInterval(()=>{if(page==='ch'&&cfg.ip&&!document.hidden)nowPlaying()},10000);
 if(cfg.ip)connect();
-</script></body></html>
+</script>
+</body>
+</html>
