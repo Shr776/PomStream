@@ -1,0 +1,122 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--r:#ff1f4f;--b:#1ea8ff;--g:#00e676;--y:#ffe000}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:radial-gradient(circle at 50% 0,#2a0a3a,#0b0720 60%);min-height:100vh;color:#fff;font:15px sans-serif;padding:12px 12px 90px}
+h1{font-size:24px;color:var(--r);text-shadow:0 0 14px var(--r)} h1 b{color:var(--y)}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px} #clock{color:var(--y);text-align:right;font-weight:700}
+.card{background:#151030;border:2px solid var(--b);border-radius:18px;padding:12px;margin-bottom:10px;box-shadow:0 0 12px #1ea8ff55}
+input,select{width:100%;background:#0b0720;border:2px solid var(--b);color:#fff;border-radius:12px;padding:11px;font-size:15px;margin-bottom:8px}
+button{border:0;border-radius:14px;padding:13px;font-weight:700;font-size:15px;color:#fff;background:var(--b)}
+.r{background:var(--r)}.g{background:var(--g);color:#032}.y{background:var(--y);color:#220}
+.row{display:flex;gap:8px;margin-bottom:8px}.row>*{flex:1}
+.ch{display:flex;align-items:center;gap:8px;border-color:var(--r);box-shadow:0 0 10px #ff1f4f44}
+.ch div{flex:1;min-width:0}.ch small{display:block;color:var(--b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#100a26;border-top:2px solid var(--r)}
+nav button{flex:1;background:none;border-radius:0;color:#9aa;padding:16px 4px}nav button.on{color:var(--y);text-shadow:0 0 10px var(--y)}
+section{display:none}section.on{display:block}
+#gauge{display:block;width:100%;max-width:360px;margin:auto}
+.bar{height:22px;border-radius:11px;background:#0b0720;overflow:hidden;margin:6px 0 12px}
+.bar i{display:block;height:100%;width:0;transition:width .5s}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;text-align:center}
+.stats div{border-radius:14px;padding:10px;background:#151030;border:2px solid var(--g)}.stats b{display:block;font-size:20px;color:var(--y)}
+#shot{width:100%;border-radius:12px;display:none;margin-bottom:8px}
+#msg{color:var(--y);min-height:20px;text-align:center;margin-bottom:6px}
+</style></head><body>
+<header><h1>Pom<b>Stream</b></h1><div id="clock"></div></header>
+<div id="msg"></div>
+
+<section id="ch">
+  <div class="card" id="now">Not connected</div>
+  <select id="bouquet"></select><input id="find" placeholder="Search channel">
+  <div id="list"></div>
+</section>
+
+<section id="sig">
+  <div class="card"><svg id="gauge" viewBox="0 0 300 250"></svg></div>
+  <div class="card">SNR <b id="snrT">-</b><div class="bar"><i id="snrB" style="background:linear-gradient(90deg,#ff1f4f,#ffe000,#00e676)"></i></div>
+  AGC <b id="agcT">-</b><div class="bar"><i id="agcB" style="background:linear-gradient(90deg,#1ea8ff,#b14dff,#ff2bd0)"></i></div></div>
+  <div class="stats"><div>PEAK<b id="peak">-</b></div><div>BER<b id="ber">-</b></div><div>MIN<b id="min">-</b></div></div>
+  <div class="row"><button class="g" id="beep">Dish beep: off</button><button class="r" id="reset">Reset peak</button></div>
+</section>
+
+<section id="tools">
+  <div class="card"><img id="shot" alt="Receiver screen">
+    <button id="grab" style="width:100%">Take screenshot</button>
+    <div class="row" style="margin-top:8px"><button class="g" id="save">Save</button><button class="y" id="share">Share</button></div></div>
+  <div class="card"><input id="text" placeholder="Message to the TV"><button class="r" id="send" style="width:100%">Send message</button></div>
+  <div class="card" id="remote"></div>
+</section>
+
+<section id="set">
+  <div class="card"><input id="ip" placeholder="Receiver IP, e.g. 192.168.1.176" inputmode="decimal">
+  <input id="user" placeholder="User (if set)" autocapitalize="off"><input id="pass" type="password" placeholder="Password (if set)">
+  <button class="g" id="connect" style="width:100%">Connect</button></div>
+  <div class="card">Phone and receiver must be on the same network. OpenWebif must be installed on the receiver. To watch a channel, install VLC.</div>
+</section>
+
+<nav><button data-p="ch">Channels</button><button data-p="sig">Signal</button><button data-p="tools">Tools</button><button data-p="set">Settings</button></nav>
+
+<script>
+const $=id=>document.getElementById(id), wait={}; let seq=0, cfg={ip:'',user:'',pass:''}, page='set', channels=[], epg={}, shot='', peak=0, low=99, beeping=false, busy=false;
+try{Object.assign(cfg,JSON.parse(localStorage.pom||'{}'))}catch(e){}
+window.pomReply=(id,ok,data)=>{const w=wait[id];delete wait[id];if(!w)return;ok?w[0](data):w[1](new Error(atob(data)))};
+const raw=path=>new Promise((yes,no)=>{wait[++seq]=[yes,no];Pom.get(seq,'http://'+cfg.ip+path,cfg.user,cfg.pass)});
+const api=async path=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(await raw(path)),c=>c.charCodeAt(0))));
+const enc=encodeURIComponent, say=t=>{$('msg').textContent=t;if(t)setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},3500)};
+const run=f=>async(...a)=>{try{await f(...a)}catch(e){say('Error: '+e.message)}};
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+
+function show(p){page=p;document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===p));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p))}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.p));
+
+const connect=run(async()=>{cfg={ip:$('ip').value.trim().replace(/^https?:\/\//,'').replace(/\/$/,''),user:$('user').value,pass:$('pass').value};
+  say('Connecting...');const d=await api('/api/getservices');localStorage.pom=JSON.stringify(cfg);
+  $('bouquet').replaceChildren(...d.services.map(s=>{const o=el('option','',s.servicename);o.value=s.servicereference;return o}));
+  show('ch');say('Connected');await loadList();await nowPlaying()});
+const loadList=run(async()=>{const ref=$('bouquet').value;channels=(await api('/api/getservices?sRef='+enc(ref))).services;
+  epg={};draw();try{(await api('/api/epgnow?bRef='+enc(ref))).events.forEach(e=>epg[e.sref]=e.title);draw()}catch(e){}});
+function draw(){const q=$('find').value.toLowerCase();
+  $('list').replaceChildren(...channels.filter(c=>c.servicename.toLowerCase().includes(q)).slice(0,300).map(c=>{
+    const row=el('div','card ch'),info=el('div');info.append(el('b','',c.servicename),el('small','',epg[c.servicereference]||''));
+    if(c.servicereference.startsWith('1:64:')){row.append(info);return row}
+    const play=el('button','r','\u25B6');play.onclick=()=>stream(c.servicereference);
+    info.onclick=run(async()=>{await api('/api/zap?sRef='+enc(c.servicereference));say('TV: '+c.servicename);setTimeout(nowPlaying,1500)});
+    row.append(info,play);return row}))}
+function stream(ref){const auth=cfg.user?enc(cfg.user)+':'+enc(cfg.pass)+'@':'';
+  Pom.play('http://'+auth+cfg.ip.split(':')[0]+':8001/'+enc(ref).replace(/%3A/g,':'))}
+const nowPlaying=run(async()=>{const s=await api('/api/statusinfo');$('now').textContent='\u25CF On TV: '+(s.currservice_station||s.currservice_name||'-')});
+
+/* signal page: segmented neon arc, 0-20 dB */
+function gauge(db,pct){const NS='http://www.w3.org/2000/svg',g=$('gauge');g.replaceChildren();
+  const add=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);g.append(e);return e};
+  const v=db==null?pct/100:Math.min(db/20,1);
+  for(let i=0;i<46;i++){const t=i/45,a=(135+t*270)*Math.PI/180,on=v>0&&t<=v,c='hsl('+Math.round(t*140)+',100%,52%)',r=on&&i%5==0?136:128;
+    add('line',{x1:150+100*Math.cos(a),y1:145+100*Math.sin(a),x2:150+r*Math.cos(a),y2:145+r*Math.sin(a),stroke:on?c:'#2a2255','stroke-width':7,'stroke-linecap':'round',style:on?'filter:drop-shadow(0 0 4px '+c+')':''})}
+  add('circle',{cx:150,cy:145,r:88,fill:'#0b0720',stroke:'hsl('+Math.round(v*140)+',100%,52%)','stroke-width':4});
+  const txt=(s,y,size,c)=>add('text',{x:150,y:y,'text-anchor':'middle',fill:c,'font-size':size,'font-weight':'bold'}).textContent=s;
+  txt(db==null?pct+'%':db.toFixed(2),160,48,'#ffe000');txt(db==null?'SNR':'dB',190,20,'#00e676')}
+async function poll(){if(busy||page!=='sig'||!cfg.ip||document.hidden)return;busy=true;
+  try{const s=await api('/api/signal'),snr=parseInt(s.snr)||0,agc=parseInt(s.agc)||0,db=isNaN(parseFloat(s.snrdb))?null:parseFloat(s.snrdb);
+    gauge(db,snr);$('snrT').textContent=snr+'%';$('agcT').textContent=agc+'%';$('snrB').style.width=snr+'%';$('agcB').style.width=agc+'%';$('ber').textContent=s.ber??'-';
+    if(db!=null){peak=Math.max(peak,db);low=Math.min(low,db);$('peak').textContent=peak.toFixed(1);$('min').textContent=low.toFixed(1)}
+    if(beeping&&snr>0)Pom.beep(30+snr*3)}catch(e){say('Signal: '+e.message)}busy=false}
+
+$('grab').onclick=run(async()=>{say('Grabbing...');shot=await raw('/grab?format=jpg&r=1280');$('shot').src='data:image/jpeg;base64,'+shot;$('shot').style.display='block';say('')});
+$('save').onclick=()=>shot?Pom.picture(shot,false):say('Take a screenshot first');
+$('share').onclick=()=>shot?Pom.picture(shot,true):say('Take a screenshot first');
+$('send').onclick=run(async()=>{const t=$('text').value.trim();if(!t)return;await api('/api/message?type=1&timeout=10&text='+enc(t));say('Sent');$('text').value=''});
+[[['Power',116,'r'],['Menu',139],['EPG',358],['Info',358+0]],[['CH +',402,'g'],['\u25B2',103],['Vol +',115,'y']],[['\u25C0',105],['OK',352,'r'],['\u25B6',106]],
+ [['CH -',403,'g'],['\u25BC',108],['Vol -',114,'y']],[['Exit',174],['Mute',113],['Audio',392]],[[1,2],[2,3],[3,4]],[[4,5],[5,6],[6,7]],[[7,8],[8,9],[9,10]],[['TV',377],[0,11],['Radio',385]]]
+.forEach((keys,n)=>{if(n===0)keys=[['Power',116,'r'],['Menu',139],['EPG',365],['Info',358]];const row=el('div','row');
+  keys.forEach(k=>{const b=el('button',k[2]||'',k[0]);b.onclick=run(async()=>{await api('/api/remotecontrol?command='+k[1])});row.append(b)});$('remote').append(row)});
+
+$('connect').onclick=connect;$('bouquet').onchange=loadList;$('find').oninput=draw;
+$('beep').onclick=()=>{beeping=!beeping;$('beep').textContent='Dish beep: '+(beeping?'on':'off')};
+$('reset').onclick=()=>{peak=0;low=99;$('peak').textContent=$('min').textContent='-'};
+$('ip').value=cfg.ip;$('user').value=cfg.user;$('pass').value=cfg.pass;gauge(0,0);show('set');
+setInterval(()=>$('clock').innerHTML=new Date().toLocaleTimeString('en-GB')+'<br>'+new Date().toLocaleDateString('en-GB'),1000);
+setInterval(poll,1000);setInterval(()=>{if(page==='ch'&&cfg.ip&&!document.hidden)nowPlaying()},10000);
+if(cfg.ip)connect();
+</script></body></html>
