@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
 import android.net.Uri;
@@ -29,12 +30,11 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.TrackGroup;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
-import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
@@ -45,9 +45,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -58,16 +56,32 @@ public class MainActivity extends Activity {
     private FrameLayout playerOverlay;
     private TextView playerTitle;
     private TextView playerProgram;
+    private TextView playerNextProgram;
+    private TextView playerClock;
+    private TextView playerTimeStart;
+    private TextView playerTimeEnd;
     private ProgressBar progressBar;
-    private LinearLayout controlsPanel;
+    private LinearLayout topBar;
+    private LinearLayout bottomBar;
     private FrameLayout root;
     private final ExecutorService pool = Executors.newFixedThreadPool(3);
     private ToneGenerator tone;
     private Handler handler = new Handler();
     private Runnable hideOverlayRunnable;
-    private boolean controlsVisible = false;
+    private boolean controlsVisible = true;
     private String currentUrl = null;
     private String currentTitle = "";
+    private final List<TrackInfo> audioTracks = new ArrayList<>();
+    private final List<TrackInfo> subtitleTracks = new ArrayList<>();
+
+    private static class TrackInfo {
+        String label;
+        TrackGroup group;
+        int index;
+        TrackInfo(String label, TrackGroup group, int index) {
+            this.label = label; this.group = group; this.index = index;
+        }
+    }
 
     @OptIn(markerClass = UnstableApi.class)
     @Override
@@ -87,67 +101,153 @@ public class MainActivity extends Activity {
 
         playerView = new PlayerView(this);
         playerView.setVisibility(View.GONE);
-        playerView.setUseController(false); // ما کنترل خودمان را داریم
+        playerView.setUseController(false);
         playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
+        playerView.setOnClickListener(v -> toggleOverlay());
         root.addView(playerView);
 
-        // OSD overlay
+        // ============ OVERLAY ============
         playerOverlay = new FrameLayout(this);
         playerOverlay.setVisibility(View.GONE);
-        playerOverlay.setBackgroundColor(Color.TRANSPARENT);
+        playerOverlay.setClickable(true);
+        playerOverlay.setOnClickListener(v -> toggleOverlay());
 
-        // Top panel
-        LinearLayout topPanel = new LinearLayout(this);
-        topPanel.setOrientation(LinearLayout.VERTICAL);
-        topPanel.setBackgroundColor(0xAA000000);
-        topPanel.setPadding(40, 40, 40, 30);
+        // ============ TOP BAR ============
+        topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setBackgroundColor(0xAA000000);
+        topBar.setPadding(20, 10, 20, 10);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
 
-        playerTitle = new TextView(this);
-        playerTitle.setTextColor(Color.WHITE);
-        playerTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
-        topPanel.addView(playerTitle);
+        // back button
+        TextView backBtn = makeIcon("←");
+        backBtn.setOnClickListener(v -> stopPlayer());
+        topBar.addView(backBtn);
 
-        playerProgram = new TextView(this);
-        playerProgram.setTextColor(0xFFBBBBBB);
-        playerProgram.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        playerProgram.setPadding(0, 10, 0, 0);
-        topPanel.addView(playerProgram);
+        // spacer
+        View spacer = new View(this);
+        spacer.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+        topBar.addView(spacer);
 
-        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progressBar.setMax(100);
-        progressBar.setProgress(40);
-        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 12);
-        pbLp.setMargins(0, 15, 0, 0);
-        progressBar.setLayoutParams(pbLp);
-        topPanel.addView(progressBar);
+        // clock
+        playerClock = makeIcon("");
+        topBar.addView(playerClock);
 
-        playerOverlay.addView(topPanel, new FrameLayout.LayoutParams(
+        // subtitle icon
+        TextView subBtn = makeIcon("CC");
+        subBtn.setOnClickListener(v -> showSubtitleDialog());
+        topBar.addView(subBtn);
+
+        // audio icon
+        TextView audioBtn = makeIcon("♪");
+        audioBtn.setOnClickListener(v -> showAudioDialog());
+        topBar.addView(audioBtn);
+
+        // settings icon
+        TextView setBtn = makeIcon("⚙");
+        setBtn.setOnClickListener(v -> showSettingsDialog());
+        topBar.addView(setBtn);
+
+        // aspect icon
+        TextView aspectBtn = makeIcon("▭");
+        aspectBtn.setOnClickListener(v -> showAspectDialog());
+        topBar.addView(aspectBtn);
+
+        // more icon
+        TextView moreBtn = makeIcon("⋮");
+        moreBtn.setOnClickListener(v -> showMoreDialog());
+        topBar.addView(moreBtn);
+
+        playerOverlay.addView(topBar, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP));
 
-        // Bottom controls
-        controlsPanel = new LinearLayout(this);
-        controlsPanel.setOrientation(LinearLayout.HORIZONTAL);
-        controlsPanel.setBackgroundColor(0xCC000000);
-        controlsPanel.setPadding(20, 20, 20, 20);
-        controlsPanel.setVisibility(View.GONE);
-        controlsPanel.setGravity(Gravity.CENTER);
+        // ============ LEFT / RIGHT ZAP BUTTONS ============
+        TextView zapLeft = makeBigButton("‹");
+        zapLeft.setOnClickListener(v -> zapChannel(-1));
+        FrameLayout.LayoutParams zapLeftLp = new FrameLayout.LayoutParams(
+                dp(64), dp(64), Gravity.START | Gravity.CENTER_VERTICAL);
+        zapLeftLp.leftMargin = dp(20);
+        playerOverlay.addView(zapLeft, zapLeftLp);
 
-        addControlButton("Audio", v -> showAudioDialog());
-        addControlButton("Subtitle", v -> showSubtitleDialog());
-        addControlButton("Aspect", v -> showAspectDialog());
-        addControlButton("Zap ‹", v -> zapChannel(-1));
-        addControlButton("Zap ›", v -> zapChannel(1));
-        addControlButton("Close", v -> stopPlayer());
+        TextView zapRight = makeBigButton("›");
+        zapRight.setOnClickListener(v -> zapChannel(1));
+        FrameLayout.LayoutParams zapRightLp = new FrameLayout.LayoutParams(
+                dp(64), dp(64), Gravity.END | Gravity.CENTER_VERTICAL);
+        zapRightLp.rightMargin = dp(20);
+        playerOverlay.addView(zapRight, zapRightLp);
 
-        playerOverlay.addView(controlsPanel, new FrameLayout.LayoutParams(
+        // ============ BOTTOM PANEL ============
+        bottomBar = new LinearLayout(this);
+        bottomBar.setOrientation(LinearLayout.VERTICAL);
+        bottomBar.setBackgroundColor(0xAA000000);
+        bottomBar.setPadding(30, 20, 30, 20);
+
+        // Row 1: clock + channel name
+        LinearLayout row1 = new LinearLayout(this);
+        row1.setOrientation(LinearLayout.HORIZONTAL);
+        row1.setGravity(Gravity.CENTER_VERTICAL);
+
+        playerTimeStart = new TextView(this);
+        playerTimeStart.setTextColor(Color.WHITE);
+        playerTimeStart.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        row1.addView(playerTimeStart);
+
+        View spacer2 = new View(this);
+        spacer2.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+        row1.addView(spacer2);
+
+        playerTitle = new TextView(this);
+        playerTitle.setTextColor(Color.WHITE);
+        playerTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        row1.addView(playerTitle);
+
+        bottomBar.addView(row1);
+
+        // Row 2: current program
+        playerProgram = new TextView(this);
+        playerProgram.setTextColor(Color.WHITE);
+        playerProgram.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        playerProgram.setPadding(0, 10, 0, 0);
+        bottomBar.addView(playerProgram);
+
+        // Row 3: next program
+        playerNextProgram = new TextView(this);
+        playerNextProgram.setTextColor(0xFFBBBBBB);
+        playerNextProgram.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        playerNextProgram.setPadding(0, 5, 0, 10);
+        bottomBar.addView(playerNextProgram);
+
+        // Row 4: progress bar
+        LinearLayout row4 = new LinearLayout(this);
+        row4.setOrientation(LinearLayout.HORIZONTAL);
+        row4.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView timeStart = new TextView(this);
+        timeStart.setTextColor(Color.WHITE);
+        timeStart.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        row4.addView(timeStart);
+
+        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progressBar.setMax(100);
+        progressBar.setProgress(40);
+        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(0, dp(8), 1f);
+        pbLp.setMargins(dp(10), 0, dp(10), 0);
+        progressBar.setLayoutParams(pbLp);
+        row4.addView(progressBar);
+
+        playerTimeEnd = new TextView(this);
+        playerTimeEnd.setTextColor(Color.WHITE);
+        playerTimeEnd.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        row4.addView(playerTimeEnd);
+
+        bottomBar.addView(row4);
+
+        playerOverlay.addView(bottomBar, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM));
-
-        playerOverlay.setOnClickListener(v -> toggleControls());
 
         root.addView(playerOverlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -156,56 +256,69 @@ public class MainActivity extends Activity {
         setContentView(root);
     }
 
-    private void addControlButton(String label, View.OnClickListener listener) {
-        TextView btn = new TextView(this);
-        btn.setText(label);
-        btn.setTextColor(Color.WHITE);
-        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        btn.setPadding(20, 15, 20, 15);
-        btn.setBackgroundColor(0x44FFFFFF);
-        btn.setOnClickListener(listener);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        lp.setMargins(4, 0, 4, 0);
-        btn.setLayoutParams(lp);
-        controlsPanel.addView(btn);
+    private int dp(int v) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
     }
 
-    private void toggleControls() {
+    private TextView makeIcon(String text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(Color.WHITE);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        tv.setPadding(dp(15), dp(8), dp(15), dp(8));
+        return tv;
+    }
+
+    private TextView makeBigButton(String text) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(Color.WHITE);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40);
+        tv.setGravity(Gravity.CENTER);
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(0x66000000);
+        gd.setCornerRadius(dp(32));
+        tv.setBackground(gd);
+        return tv;
+    }
+
+    private void toggleOverlay() {
         controlsVisible = !controlsVisible;
-        controlsPanel.setVisibility(controlsVisible ? View.VISIBLE : View.GONE);
+        playerOverlay.setVisibility(controlsVisible ? View.VISIBLE : View.GONE);
         if (controlsVisible) {
             if (hideOverlayRunnable != null) handler.removeCallbacks(hideOverlayRunnable);
+            hideOverlayRunnable = () -> {
+                playerOverlay.setVisibility(View.GONE);
+                controlsVisible = false;
+            };
+            handler.postDelayed(hideOverlayRunnable, 6000);
         } else {
-            scheduleHide();
+            if (hideOverlayRunnable != null) handler.removeCallbacks(hideOverlayRunnable);
         }
     }
 
-    private void scheduleHide() {
+    private void showOverlay(String title, String program, String next) {
+        playerTitle.setText(title);
+        playerProgram.setText(program != null ? program : "");
+        playerNextProgram.setText(next != null ? next : "");
+        playerClock.setText(getCurrentTime());
+        playerOverlay.setVisibility(View.VISIBLE);
+        controlsVisible = true;
         if (hideOverlayRunnable != null) handler.removeCallbacks(hideOverlayRunnable);
         hideOverlayRunnable = () -> {
             playerOverlay.setVisibility(View.GONE);
-            controlsPanel.setVisibility(View.GONE);
             controlsVisible = false;
         };
-        handler.postDelayed(hideOverlayRunnable, 4000);
+        handler.postDelayed(hideOverlayRunnable, 6000);
     }
 
-    private void showOverlay(String title, String program) {
-        playerTitle.setText(title);
-        playerProgram.setText(program != null ? program : "");
-        playerOverlay.setVisibility(View.VISIBLE);
-        controlsPanel.setVisibility(View.GONE);
-        controlsVisible = false;
-        scheduleHide();
+    private String getCurrentTime() {
+        return new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(new java.util.Date());
     }
 
     private void initExoPlayer() {
         if (exoPlayer != null) return;
-        DefaultTrackSelector trackSelector = new DefaultTrackSelector(this);
-        exoPlayer = new ExoPlayer.Builder(this)
-                .setTrackSelector(trackSelector)
-                .build();
+        exoPlayer = new ExoPlayer.Builder(this).build();
         exoPlayer.addListener(new Player.Listener() {
             @Override
             public void onPlayerError(PlaybackException error) {
@@ -215,11 +328,36 @@ public class MainActivity extends Activity {
             public void onPlaybackStateChanged(int state) {
                 if (state == Player.STATE_ENDED) stopPlayer();
             }
+            @Override
+            public void onTracksChanged(Tracks tracks) {
+                audioTracks.clear();
+                subtitleTracks.clear();
+                for (Tracks.Group group : tracks.getGroups()) {
+                    if (group.getType() == C.TRACK_TYPE_AUDIO) {
+                        for (int i = 0; i < group.length; i++) {
+                            if (group.isTrackSupported(i)) {
+                                String label = group.getTrackFormat(i).label;
+                                audioTracks.add(new TrackInfo(label != null ? label : "Audio " + (audioTracks.size() + 1),
+                                        group.getMediaTrackGroup(), i));
+                            }
+                        }
+                    }
+                    if (group.getType() == C.TRACK_TYPE_TEXT) {
+                        for (int i = 0; i < group.length; i++) {
+                            if (group.isTrackSupported(i)) {
+                                String label = group.getTrackFormat(i).label;
+                                subtitleTracks.add(new TrackInfo(label != null ? label : "Sub " + (subtitleTracks.size() + 1),
+                                        group.getMediaTrackGroup(), i));
+                            }
+                        }
+                    }
+                }
+            }
         });
         playerView.setPlayer(exoPlayer);
     }
 
-    private void playUrl(String url, String title, String program) {
+    private void playUrl(String url, String title, String program, String next) {
         initExoPlayer();
         currentUrl = url;
         currentTitle = title != null ? title : "Streaming";
@@ -229,18 +367,15 @@ public class MainActivity extends Activity {
         exoPlayer.setMediaItem(mediaItem);
         exoPlayer.prepare();
         exoPlayer.play();
-        showOverlay(currentTitle, program);
+        showOverlay(currentTitle, program, next);
     }
 
     private void stopPlayer() {
         try {
-            if (exoPlayer != null) {
-                exoPlayer.stop();
-            }
+            if (exoPlayer != null) exoPlayer.stop();
         } catch (Exception e) {}
         playerView.setVisibility(View.GONE);
         playerOverlay.setVisibility(View.GONE);
-        controlsPanel.setVisibility(View.GONE);
         web.setVisibility(View.VISIBLE);
         currentUrl = null;
     }
@@ -265,33 +400,22 @@ public class MainActivity extends Activity {
     private void showAudioDialog() {
         try {
             if (exoPlayer == null) return;
-            Tracks tracks = exoPlayer.getCurrentTracks();
-            List<String> names = new ArrayList<>();
-            List<TrackSelectionOverride> overrides = new ArrayList<>();
-            for (Tracks.Group group : tracks.getGroups()) {
-                if (group.getType() == C.TRACK_TYPE_AUDIO) {
-                    for (int i = 0; i < group.length; i++) {
-                        if (group.isTrackSupported(i)) {
-                            names.add(group.getTrackFormat(i).label != null
-                                    ? group.getTrackFormat(i).label
-                                    : "Audio " + (names.size() + 1));
-                            overrides.add(new TrackSelectionOverride(group.getMediaTrackGroup(), i));
-                        }
-                    }
-                }
+            if (audioTracks.isEmpty()) { toast("No audio tracks"); return; }
+            String[] arr = new String[audioTracks.size()];
+            for (int i = 0; i < audioTracks.size(); i++) {
+                arr[i] = audioTracks.get(i).label;
             }
-            if (names.isEmpty()) { toast("No audio tracks"); return; }
-            String[] arr = names.toArray(new String[0]);
             new AlertDialog.Builder(this)
                     .setTitle("Audio Track")
                     .setItems(arr, (dialog, which) -> {
                         try {
+                            TrackInfo t = audioTracks.get(which);
                             exoPlayer.setTrackSelectionParameters(
                                     exoPlayer.getTrackSelectionParameters()
                                             .buildUpon()
-                                            .setOverrideForType(overrides.get(which))
+                                            .setOverrideForType(new TrackSelectionOverride(t.group, t.index))
                                             .build());
-                            scheduleHide();
+                            toast("Audio: " + t.label);
                         } catch (Exception e) { toast("Track error"); }
                     }).show();
         } catch (Exception e) { toast("Track error: " + e.getMessage()); }
@@ -300,22 +424,9 @@ public class MainActivity extends Activity {
     private void showSubtitleDialog() {
         try {
             if (exoPlayer == null) return;
-            Tracks tracks = exoPlayer.getCurrentTracks();
             List<String> names = new ArrayList<>();
             names.add("Off");
-            List<TrackSelectionOverride> overrides = new ArrayList<>();
-            for (Tracks.Group group : tracks.getGroups()) {
-                if (group.getType() == C.TRACK_TYPE_TEXT) {
-                    for (int i = 0; i < group.length; i++) {
-                        if (group.isTrackSupported(i)) {
-                            names.add(group.getTrackFormat(i).label != null
-                                    ? group.getTrackFormat(i).label
-                                    : "Sub " + (names.size()));
-                            overrides.add(new TrackSelectionOverride(group.getMediaTrackGroup(), i));
-                        }
-                    }
-                }
-            }
+            for (TrackInfo t : subtitleTracks) names.add(t.label);
             String[] arr = names.toArray(new String[0]);
             new AlertDialog.Builder(this)
                     .setTitle("Subtitle")
@@ -328,14 +439,14 @@ public class MainActivity extends Activity {
                                                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                                                 .build());
                             } else {
+                                TrackInfo t = subtitleTracks.get(which - 1);
                                 exoPlayer.setTrackSelectionParameters(
                                         exoPlayer.getTrackSelectionParameters()
                                                 .buildUpon()
                                                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                                                .setOverrideForType(overrides.get(which - 1))
+                                                .setOverrideForType(new TrackSelectionOverride(t.group, t.index))
                                                 .build());
                             }
-                            scheduleHide();
                         } catch (Exception e) { toast("Subtitle error"); }
                     }).show();
         } catch (Exception e) { toast("Subtitle error: " + e.getMessage()); }
@@ -350,19 +461,50 @@ public class MainActivity extends Activity {
                         switch (which) {
                             case 0: playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT); break;
                             case 1: playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT); break;
-                            case 2: playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT); break;
+                            case 2: playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH); break;
                             case 3: playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FILL); break;
                             case 4: playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_ZOOM); break;
                         }
                     }
-                    scheduleHide();
+                }).show();
+    }
+
+    private void showSettingsDialog() {
+        String[] items = {"Video Info", "Restart", "Close Player"};
+        new AlertDialog.Builder(this)
+                .setTitle("Settings")
+                .setItems(items, (dialog, which) -> {
+                    if (which == 0) {
+                        toast("URL: " + currentUrl + "\nTitle: " + currentTitle);
+                    } else if (which == 1) {
+                        if (exoPlayer != null) {
+                            exoPlayer.seekTo(0);
+                            exoPlayer.play();
+                        }
+                    } else if (which == 2) {
+                        stopPlayer();
+                    }
+                }).show();
+    }
+
+    private void showMoreDialog() {
+        String[] items = {"Audio Track", "Subtitle", "Aspect Ratio", "Settings", "Close"};
+        new AlertDialog.Builder(this)
+                .setTitle("More")
+                .setItems(items, (dialog, which) -> {
+                    switch (which) {
+                        case 0: showAudioDialog(); break;
+                        case 1: showSubtitleDialog(); break;
+                        case 2: showAspectDialog(); break;
+                        case 3: showSettingsDialog(); break;
+                        case 4: stopPlayer(); break;
+                    }
                 }).show();
     }
 
     private void zapChannel(int direction) {
         try {
-            if (exoPlayer != null && web != null) {
-                // از طریق JS درخواست چنل بعدی/قبلی را بفرست
+            if (web != null) {
                 web.evaluateJavascript("window.pomZap(" + direction + ")", null);
             }
         } catch (Exception e) { toast("Zap error"); }
@@ -400,10 +542,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void play(final String address, final String user, final String pass, final String title, final String program) {
+        public void play(final String address, final String user, final String pass,
+                         final String title, final String program, final String next) {
             runOnUiThread(() -> {
                 try {
-                    playUrl(address, title, program);
+                    playUrl(address, title, program, next);
                 } catch (Exception e) {
                     toast("Play error: " + e.getMessage());
                 }
