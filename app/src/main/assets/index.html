@@ -26,31 +26,37 @@ section{display:none}section.on{display:block}
 .stats div{border-radius:14px;padding:10px;background:#151030;border:2px solid var(--g)}.stats b{display:block;font-size:20px;color:var(--y)}
 #shot{width:100%;border-radius:12px;display:none;margin-bottom:8px;background:#000}
 #msg{color:var(--y);min-height:20px;text-align:center;margin-bottom:6px}
-/* Screenshot full screen page */
 #shotPage{position:fixed;inset:0;background:#000;z-index:100;display:none;flex-direction:column}
 #shotPage.on{display:flex}
 #shotPage header{background:#100a26;padding:12px;border-bottom:2px solid var(--b);margin:0}
 #shotPage .imgWrap{flex:1;display:flex;align-items:center;justify-content:center;padding:10px;overflow:auto}
 #shotPage img{max-width:100%;max-height:100%;border-radius:8px;background:#000}
 #shotPage .actions{display:flex;gap:8px;padding:12px;background:#100a26;border-top:2px solid var(--b)}
-/* Stream info page */
 #streamPage{position:fixed;inset:0;background:#0b0720;z-index:99;display:none;flex-direction:column}
 #streamPage.on{display:flex}
 #streamPage header{background:#100a26;padding:12px;border-bottom:2px solid var(--b);margin:0}
 #streamPage .content{flex:1;overflow-y:auto;padding:12px}
-#streamPage h2{color:var(--b);font-size:20px;margin-bottom:10px}
 #streamPage .lbl{color:var(--b);font-size:13px;text-transform:uppercase;font-weight:700;margin-bottom:4px}
 #streamPage .val{color:#fff;font-size:18px;margin-bottom:14px}
 #streamPage .desc{color:#aaa;font-size:14px;margin-bottom:14px;line-height:1.4}
 #streamPage .time{color:var(--y);font-size:14px;margin-bottom:14px}
-#streamPage .streamBtn{width:100%;padding:18px;font-size:18px;border-radius:18px;background:#2196F3;color:#fff;font-weight:700;margin-top:20px}
-#streamPage .streamBtn:active{background:#1976D2}
+#streamPage .streamBtn{width:100%;padding:18px;font-size:18px;border-radius:18px;background:#2196F3;color:#fff;font-weight:700;margin-top:12px}
+#streamPage .zapBtn{width:100%;padding:18px;font-size:18px;border-radius:18px;background:#ff1f4f;color:#fff;font-weight:700;margin-top:12px}
+#streamPage .zapBtn:active{background:#cc0033}
 #streamPage .backBtn{background:#333;color:#fff;padding:12px;border-radius:12px;font-size:15px}
+/* context menu */
+#ctxMenu{position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:200;display:none;align-items:center;justify-content:center;padding:20px}
+#ctxMenu.on{display:flex}
+#ctxMenu .menuBox{background:#1a1230;border:2px solid var(--r);border-radius:18px;padding:8px;min-width:260px;box-shadow:0 0 24px #ff1f4f88}
+#ctxMenu .menuTitle{color:var(--y);font-weight:700;font-size:16px;padding:12px 16px;border-bottom:2px solid var(--b);margin-bottom:4px;text-align:center}
+#ctxMenu button{display:block;width:100%;text-align:left;background:transparent;color:#fff;padding:14px 16px;border-radius:12px;font-size:16px;font-weight:600}
+#ctxMenu button:hover{background:#2a1a4a}
+#ctxMenu button.danger{color:#ff5d8f}
+#ctxMenu button.cancel{text-align:center;color:#9aa;font-weight:normal;margin-top:4px;border-top:2px solid #333}
 </style>
 </head>
 <body>
 
-<!-- Screenshot full screen page -->
 <div id="shotPage">
   <header>
     <div style="display:flex;justify-content:space-between;align-items:center">
@@ -66,7 +72,6 @@ section{display:none}section.on{display:block}
   <div class="imgWrap"><img id="shotImg" src=""></div>
 </div>
 
-<!-- Stream info page -->
 <div id="streamPage">
   <header>
     <div style="display:flex;align-items:center;gap:12px">
@@ -87,7 +92,20 @@ section{display:none}section.on{display:block}
     <div class="val" id="stNextTitle">-</div>
     <div class="time" id="stNextTime">-</div>
     <div class="desc" id="stNextDesc">-</div>
+    <button class="zapBtn" id="zapBtn" onclick="zapChannel()">ZAP to TV</button>
     <button class="streamBtn" id="streamBtn" onclick="startStream()">Stream current</button>
+  </div>
+</div>
+
+<!-- Context menu -->
+<div id="ctxMenu" onclick="closeCtxMenu()">
+  <div class="menuBox" onclick="event.stopPropagation()">
+    <div class="menuTitle" id="ctxTitle">Channel</div>
+    <button onclick="ctxAction('info')">Current event</button>
+    <button onclick="ctxAction('epg')">Browse EPG</button>
+    <button onclick="ctxAction('zap')">Zap</button>
+    <button onclick="ctxAction('stream')">Stream</button>
+    <button class="cancel" onclick="closeCtxMenu()">Cancel</button>
   </div>
 </div>
 
@@ -128,7 +146,7 @@ section{display:none}section.on{display:block}
 <nav><button data-p="ch">Channels</button><button data-p="sig">Signal</button><button data-p="tools">Tools</button><button data-p="set">Settings</button></nav>
 
 <script>
-const $=id=>document.getElementById(id), wait={}; let seq=0, cfg={ip:'',user:'',pass:''}, page='set', channels=[], epg={}, shot='', peak=0, low=99, beeping=false, busy=false, currentStreamRef=null;
+const $=id=>document.getElementById(id), wait={}; let seq=0, cfg={ip:'',user:'',pass:''}, page='set', channels=[], epg={}, shot='', peak=0, low=99, beeping=false, busy=false, currentStreamRef=null, currentChannelName='', ctxRef=null, ctxName='';
 try{Object.assign(cfg,JSON.parse(localStorage.pom||'{}'))}catch(e){}
 window.pomReply=(id,ok,data)=>{const w=wait[id];delete wait[id];if(!w)return;ok?w[0](data):w[1](new Error(atob(data)))};
 const raw=path=>new Promise((yes,no)=>{wait[++seq]=[yes,no];Pom.get(seq,'http://'+cfg.ip+path,cfg.user,cfg.pass)});
@@ -152,14 +170,12 @@ function draw(){const q=$('find').value.toLowerCase();
     const row=el('div','card ch'),info=el('div');info.append(el('b','',c.servicename),el('small','',epg[c.servicereference]||''));
     if(c.servicereference.startsWith('1:64:')){row.append(info);return row}
     const play=el('button','r','\u25B6');play.onclick=(e)=>{e.stopPropagation();stream(c.servicereference)};
-    info.onclick=run(async()=>{await openStreamInfo(c.servicereference, c.servicename);});
+    info.onclick=(e)=>{e.stopPropagation();openCtxMenu(c.servicereference, c.servicename)};
     row.append(info,play);return row}))}
 function stream(ref){currentStreamRef=ref;
-  const auth=cfg.user?enc(cfg.user)+':'+enc(cfg.pass)+'@':'';
   Pom.play('http://'+cfg.ip.split(':')[0]+':8001/'+enc(ref).replace(/%3A/g,':') , cfg.user||'', cfg.pass||'')}
 const nowPlaying=run(async()=>{const s=await api('/api/statusinfo');$('now').textContent='\u25CF On TV: '+(s.currservice_station||s.currservice_name||'-')});
 
-/* --- Signal page --- */
 function gauge(db,pct){const NS='http://www.w3.org/2000/svg',g=$('gauge');g.replaceChildren();
   const add=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);g.append(e);return e};
   const v=db==null?pct/100:Math.min(db/20,1);
@@ -174,7 +190,6 @@ async function poll(){if(busy||page!=='sig'||!cfg.ip||document.hidden)return;bus
     if(db!=null){peak=Math.max(peak,db);low=Math.min(low,db);$('peak').textContent=peak.toFixed(1);$('min').textContent=low.toFixed(1)}
     if(beeping&&snr>0)Pom.beep(30+snr*3)}catch(e){say('Signal: '+e.message)}busy=false}
 
-/* --- Screenshot page --- */
 const grabShot=async()=>{say('Grabbing...');shot=await raw('/grab?format=jpg&r=1920');$('shot').src='data:image/jpeg;base64,'+shot;$('shot').style.display='block';$('shotImg').src='data:image/jpeg;base64,'+shot;say('')};
 $('grab').onclick=run(grabShot);
 $('openShot').onclick=()=>{if(!shot){say('Take a screenshot first');return}
@@ -186,7 +201,6 @@ const saveShot=()=>shot?Pom.picture(shot,false):say('Take a screenshot first');
 const shareShot=()=>shot?Pom.picture(shot,true):say('Take a screenshot first');
 $('share').onclick=shareShot;
 
-/* --- Stream Info Page --- */
 function fmtTime(t){if(!t)return '-';try{const d=new Date(t);return d.toLocaleString('en-GB',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return t}}
 const openStreamInfo=async(ref, name)=>{
   $('stService').textContent=name||'-';
@@ -198,6 +212,7 @@ const openStreamInfo=async(ref, name)=>{
   $('stNextTime').textContent='';
   $('stNextDesc').textContent='';
   currentStreamRef=ref;
+  currentChannelName=name||'';
   $('streamPage').classList.add('on');
   try{
     const [now, next] = await Promise.all([
@@ -220,6 +235,34 @@ const openStreamInfo=async(ref, name)=>{
 };
 function closeStreamInfo(){$('streamPage').classList.remove('on')}
 function startStream(){if(currentStreamRef){stream(currentStreamRef);closeStreamInfo();}}
+const zapChannel=run(async()=>{
+  if(!currentStreamRef)return;
+  say('Zapping to '+currentChannelName+'...');
+  await api('/api/zap?sRef='+enc(currentStreamRef));
+  say('TV: '+currentChannelName);
+  setTimeout(nowPlaying, 1500);
+  setTimeout(()=>{ closeStreamInfo(); }, 1200);
+});
+
+const openCtxMenu=(ref, name)=>{
+  ctxRef=ref; ctxName=name||'';
+  $('ctxTitle').textContent=name||'Channel';
+  $('ctxMenu').classList.add('on');
+};
+function closeCtxMenu(){$('ctxMenu').classList.remove('on')}
+const ctxAction=run(async(kind)=>{
+  closeCtxMenu();
+  if(!ctxRef)return;
+  if(kind==='info'){ await openStreamInfo(ctxRef, ctxName); }
+  else if(kind==='epg'){ say('EPG not implemented yet'); }
+  else if(kind==='zap'){
+    say('Zapping to '+ctxName+'...');
+    await api('/api/zap?sRef='+enc(ctxRef));
+    say('TV: '+ctxName);
+    setTimeout(nowPlaying, 1500);
+  }
+  else if(kind==='stream'){ stream(ctxRef); }
+});
 
 $('send').onclick=run(async()=>{const t=$('text').value.trim();if(!t)return;await api('/api/message?type=1&timeout=10&text='+enc(t));say('Sent');$('text').value=''});
 [[['Power',116,'r'],['Menu',139],['EPG',358],['Info',358+0]],[['CH +',402,'g'],['\u25B2',103],['Vol +',115,'y']],[['\u25C0',105],['OK',352,'r'],['\u25B6',106]],
