@@ -35,6 +35,7 @@ import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
@@ -318,7 +319,14 @@ public class MainActivity extends Activity {
 
     private void initExoPlayer() {
         if (exoPlayer != null) return;
-        exoPlayer = new ExoPlayer.Builder(this).build();
+
+        DefaultRenderersFactory renderersFactory =
+                new DefaultRenderersFactory(this)
+                        .setExtensionRendererMode(
+                                DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+                        );
+
+        exoPlayer = new ExoPlayer.Builder(this, renderersFactory).build();
         exoPlayer.addListener(new Player.Listener() {
             @Override
             public void onPlayerError(PlaybackException error) {
