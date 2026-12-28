@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.media.AudioManager;
-import android.media.MediaPlayer;
 import android.media.ToneGenerator;
 import android.net.Uri;
 import android.os.Bundle;
@@ -15,24 +14,28 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
-import android.widget.MediaController;
 import android.widget.Toast;
-import android.widget.VideoView;
+
+import org.videolan.libvlc.LibVLC;
+import org.videolan.libvlc.Media;
+import org.videolan.libvlc.MediaPlayer;
+import org.videolan.libvlc.util.VLCVideoLayout;
+
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Hosts the screen (assets/index.html) and does what a web page cannot: network, photos, player. */
 public class MainActivity extends Activity {
     private WebView web;
-    private VideoView player;
+    private VLCVideoLayout vlcLayout;
+    private LibVLC libVLC;
+    private MediaPlayer vlcPlayer;
     private FrameLayout root;
     private final ExecutorService pool = Executors.newFixedThreadPool(3);
     private ToneGenerator tone;
@@ -52,11 +55,28 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
         root.addView(web);
 
-        player = new VideoView(this);
-        player.setVisibility(View.GONE);
-        root.addView(player);
+        vlcLayout = new VLCVideoLayout(this);
+        vlcLayout.setVisibility(View.GONE);
+        root.addView(vlcLayout);
+
+        ArrayList<String> args = new ArrayList<>();
+        args.add("-vvv");
+        libVLC = new LibVLC(this, args);
+        vlcPlayer = new MediaPlayer(libVLC);
 
         setContentView(root);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        try {
+            if (vlcPlayer != null) {
+                vlcPlayer.stop();
+                vlcPlayer.release();
+            }
+            if (libVLC != null) libVLC.release();
+        } catch (Exception e) {}
     }
 
     private final class Bridge {
@@ -101,27 +121,27 @@ public class MainActivity extends Activity {
         public void play(final String address, final String user, final String pass) {
             runOnUiThread(() -> {
                 try {
-                    Map<String, String> headers = new HashMap<>();
+                    web.setVisibility(View.GONE);
+                    vlcLayout.setVisibility(View.VISIBLE);
+                    vlcPlayer.attachViews(vlcLayout, null, false, false);
+
+                    Media media = new Media(libVLC, Uri.parse(address));
+                    media.setHWDecoderEnabled(true, false);
                     if (user != null && !user.isEmpty()) {
-                        String key = Base64.encodeToString((user + ":" + pass).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
-                        headers.put("Authorization", "Basic " + key);
+                        media.addOption(":http-user=" + user);
+                        media.addOption(":http-pwd=" + pass);
                     }
-                    player.setVisibility(View.VISIBLE);
-                    player.setVideoURI(Uri.parse(address), headers);
-                    MediaController mc = new MediaController(MainActivity.this);
-                    mc.setAnchorView(player);
-                    player.setMediaController(mc);
-                    player.setOnPreparedListener(mp -> player.start());
-                    player.setOnErrorListener((mp, what, extra) -> {
-                        toast("Playback error");
-                        return true;
-                    });
-                    player.setOnCompletionListener(mp -> {
-                        player.setVisibility(View.GONE);
-                    });
-                    player.requestFocus();
+                    media.addOption(":network-caching=1000");
+                    media.addOption(":clock-jitter=0");
+                    media.addOption(":clock-synchro=0");
+
+                    vlcPlayer.setMedia(media);
+                    media.release();
+                    vlcPlayer.play();
                 } catch (Exception e) {
-                    toast("Install VLC to watch");
+                    toast("Play error: " + e.getMessage());
+                    web.setVisibility(View.VISIBLE);
+                    vlcLayout.setVisibility(View.GONE);
                 }
             });
         }
@@ -130,9 +150,11 @@ public class MainActivity extends Activity {
         public void stopPlayer() {
             runOnUiThread(() -> {
                 try {
-                    if (player.isPlaying()) player.stopPlayback();
-                    player.setVisibility(View.GONE);
+                    vlcPlayer.stop();
+                    vlcPlayer.detachViews();
                 } catch (Exception e) {}
+                vlcLayout.setVisibility(View.GONE);
+                web.setVisibility(View.VISIBLE);
             });
         }
 
@@ -163,6 +185,18 @@ public class MainActivity extends Activity {
         public void beep(int ms) {
             if (tone == null) tone = new ToneGenerator(AudioManager.STREAM_MUSIC, 70);
             tone.startTone(ToneGenerator.TONE_PROP_BEEP, ms);
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (vlcLayout.getVisibility() == View.VISIBLE) {
+            vlcPlayer.stop();
+            vlcPlayer.detachViews();
+            vlcLayout.setVisibility(View.GONE);
+            web.setVisibility(View.VISIBLE);
+        } else {
+            super.onBackPressed();
         }
     }
 
