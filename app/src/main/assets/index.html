@@ -52,23 +52,69 @@ section{display:none}section.on{display:block}
 #ctxMenu button:hover{background:#2a1a4a}
 #ctxMenu button.danger{color:#ff5d8f}
 #ctxMenu button.cancel{text-align:center;color:#9aa;font-weight:normal;margin-top:4px;border-top:2px solid #333}
+
+/* ---- refined look ---- */
+body{background:linear-gradient(180deg,#1a0b2e,#0a0818 45%);background-attachment:fixed;font-family:sans-serif;padding:14px 14px 92px}
+h1{font-size:22px;letter-spacing:.5px;text-shadow:0 0 10px #ff1f4f99}
+#clock{font-size:12px;font-weight:600;line-height:1.5;color:#c9c4ee}
+.card{background:#16112dcc;border:1px solid #ffffff17;border-radius:16px;box-shadow:0 6px 18px #0006;padding:12px}
+input,select{border:1px solid #1ea8ff66;background:#0d0a20;border-radius:12px;height:46px;padding:0 14px;outline:none}
+input:focus{border-color:var(--b);box-shadow:0 0 0 3px #1ea8ff33}
+button{border-radius:12px;font-size:14px;min-height:46px;padding:10px 12px}
+button:active{transform:scale(.96);filter:brightness(1.25)}
+button svg,nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+nav{background:#120d26f2;border-top:1px solid #ffffff1c;padding:6px 6px 8px;gap:4px}
+nav button{font-size:11px;padding:6px 0;border-radius:14px;color:#8d88b0}
+nav button svg{display:block;margin:0 auto 3px}
+nav button.on{background:#ff1f4f26;color:#fff;text-shadow:none;box-shadow:inset 0 0 0 1px #ff1f4f88}
+#now{border-left:4px solid var(--g);font-weight:600}
+.pick{width:100%;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(90deg,#ff1f4f,#b014c9);margin-bottom:8px;font-size:15px;text-align:left}
+#bouquet{display:none}
+#list .ch{border-color:#ffffff14;box-shadow:none;padding:9px 10px;margin-bottom:6px;gap:12px}
+#list .ch .num{flex:none;width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:#1ea8ff22;color:var(--b)}
+#list .ch b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list .ch small{color:#9d97c4;font-size:12px}
+#list .ch button{flex:none;width:42px;height:42px;min-height:42px;border-radius:50%;padding:0;background:linear-gradient(135deg,#ff1f4f,#ff6a3d)}
+#list .mark{justify-content:center;color:var(--y);font-size:13px;background:none;border:0;text-transform:uppercase;letter-spacing:1px}
+#sheet{position:fixed;inset:0;background:#000a;z-index:300;display:none;align-items:flex-end}
+#sheet.on{display:flex}
+#sheet .box{width:100%;max-height:78vh;display:flex;flex-direction:column;background:#17112f;border-radius:22px 22px 0 0;border-top:2px solid var(--r);padding:14px}
+#sheet h3{font-size:16px;margin-bottom:10px;text-align:center}
+#sheetList{overflow-y:auto}
+#sheetList button{display:block;width:100%;text-align:left;background:#ffffff0a;margin-bottom:6px;font-weight:600}
+#sheetList button.on{background:#1ea8ff33;box-shadow:inset 0 0 0 1px var(--b)}
+.frame{aspect-ratio:16/9;border-radius:12px;background:#000;border:1px solid #ffffff1c;display:flex;align-items:center;justify-content:center;color:#6f6a94;margin-bottom:10px;overflow:hidden}
+.frame #shot{width:100%;height:100%;object-fit:contain;margin:0}
+.wide{width:100%;background:linear-gradient(90deg,#1ea8ff,#6a5cff)}
+.wide svg{margin-right:8px}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.acts button{background:#ffffff0d;border:1px solid #ffffff1f;font-size:12px;font-weight:600}
+.acts button svg{display:block;margin:0 auto 4px}
+.acts button:nth-child(1) svg{color:var(--b)}.acts button:nth-child(2) svg{color:var(--g)}.acts button:nth-child(3) svg{color:var(--y)}
+#shotPage header{border:0;background:#100a26;display:flex;align-items:center;gap:10px;justify-content:flex-start}
+#shotPage header button{background:#ffffff12;width:44px;padding:0}
+#shotPage .acts{margin:0;padding:10px 12px 14px;background:#100a26}
+#shotPage img{width:100%}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.keys button{background:#231c45;border:1px solid #ffffff14}
+.pad{display:grid;grid-template-columns:58px 1fr 58px;gap:10px;align-items:center;margin-bottom:10px}
+.rock{display:flex;flex-direction:column;align-items:center;background:#231c45;border-radius:30px;overflow:hidden}
+.rock button{background:none;width:100%;height:56px;font-size:22px}
+.rock span{font-size:11px;color:#9d97c4;font-weight:700}
+.dpad{position:relative;width:100%;max-width:210px;aspect-ratio:1;margin:auto;border-radius:50%;background:radial-gradient(circle,#17112f 36%,#2c2357 37%);border:1px solid #1ea8ff55;box-shadow:0 0 18px #1ea8ff33}
+.dpad button{position:absolute;background:none;width:33%;height:33%;min-height:0;font-size:17px;border-radius:50%}
+.dpad .u{top:2%;left:33.5%}.dpad .d{bottom:2%;left:33.5%}.dpad .l{left:2%;top:33.5%}.dpad .rt{right:2%;top:33.5%}
+.dpad .ok{left:31%;top:31%;width:38%;height:38%;background:linear-gradient(135deg,#ff1f4f,#b014c9);box-shadow:0 0 14px #ff1f4f88}
+.colors{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}
+.colors button{min-height:14px;height:14px;padding:0;border-radius:8px}
 </style>
 </head>
 <body>
 
 <div id="shotPage">
-  <header>
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <button onclick="closeShot()" style="background:none;color:#fff;font-size:20px;padding:4px 10px">←</button>
-      <div style="font-weight:700">Screenshot</div>
-      <div style="display:flex;gap:8px">
-        <button onclick="reloadShot()" style="background:#1ea8ff;color:#fff;padding:6px 12px;font-size:13px">Reload</button>
-        <button onclick="saveShot()" style="background:#00e676;color:#000;padding:6px 12px;font-size:13px">Save</button>
-        <button onclick="shareShot()" style="background:#ff1f4f;color:#fff;padding:6px 12px;font-size:13px">Share</button>
-      </div>
-    </div>
-  </header>
-  <div class="imgWrap"><img id="shotImg" src=""></div>
+  <header><button onclick="closeShot()"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b>Screenshot</b></header>
+  <div class="imgWrap"><img id="shotImg" alt=""></div>
+  <div class="acts"><button onclick="reloadShot()"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.300-5.700M20 3v5h-5"/></svg>Reload</button><button onclick="saveShot()"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Save</button><button onclick="shareShot()"><svg viewBox="0 0 24 24"><path d="M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zM18 22a3 3 0 100-6 3 3 0 000 6zM8.600 13.500l6.800 4M15.400 6.500l-6.800 4"/></svg>Share</button></div>
 </div>
 
 <div id="streamPage">
@@ -112,7 +158,7 @@ section{display:none}section.on{display:block}
 
 <section id="ch">
   <div class="card" id="now">Not connected</div>
-  <select id="bouquet"></select><input id="find" placeholder="Search channel">
+  <button class="pick" id="pick"><span id="pickName">Bouquets</span><span>&#9662;</span></button><select id="bouquet"></select><input id="find" placeholder="Search channel">
   <div id="list"></div>
 </section>
 
@@ -126,9 +172,9 @@ section{display:none}section.on{display:block}
 
 <section id="tools">
   <div class="card">
-    <img id="shot" alt="Receiver screen">
-    <button id="grab" style="width:100%">Take screenshot</button>
-    <div class="row" style="margin-top:8px"><button class="g" id="openShot">View</button><button class="y" id="share">Share</button></div>
+    <div class="frame"><span id="noShot">No screenshot yet</span><img id="shot" alt=""></div>
+    <button id="grab" class="wide"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.500 0 100 7 3.5 3.500 0 000-7"/></svg>Take screenshot</button>
+    <div class="acts"><button id="openShot"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6"/></svg>View</button><button id="save"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Save</button><button id="share"><svg viewBox="0 0 24 24"><path d="M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zM18 22a3 3 0 100-6 3 3 0 000 6zM8.600 13.500l6.800 4M15.400 6.500l-6.800 4"/></svg>Share</button></div>
   </div>
   <div class="card"><input id="text" placeholder="Message to the TV"><button class="r" id="send" style="width:100%">Send message</button></div>
   <div class="card" id="remote"></div>
@@ -141,7 +187,9 @@ section{display:none}section.on{display:block}
   <div class="card">Phone and receiver must be on the same network. OpenWebif must be installed on the receiver. To watch a channel, install VLC.</div>
 </section>
 
-<nav><button data-p="ch">Channels</button><button data-p="sig">Signal</button><button data-p="tools">Tools</button><button data-p="set">Settings</button></nav>
+<div id="sheet"><div class="box"><h3>Bouquets</h3><div id="sheetList"></div></div></div>
+
+<nav><button data-p="ch"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4zM8 3l4 4 4-4"/></svg>Channels</button><button data-p="sig"><svg viewBox="0 0 24 24"><path d="M4 20v-4M10 20v-8M16 20V8M22 20V4"/></svg>Signal</button><button data-p="tools"><svg viewBox="0 0 24 24"><path d="M7 2h10v20H7zM10 6h4M10 11h.01M14 11h.01M10 15h.01M14 15h.01"/></svg>Remote</button><button data-p="set"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6"/></svg>Settings</button></nav>
 
 <script>
 const $=id=>document.getElementById(id), wait={}; let seq=0, cfg={ip:'',user:'',pass:''}, page='set', channels=[], epg={}, epgNext={}, shot='', peak=0, low=99, beeping=false, busy=false, currentStreamRef=null, currentChannelName='', ctxRef=null, ctxName='';
@@ -159,22 +207,30 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.
 
 const connect=run(async()=>{cfg={ip:$('ip').value.trim().replace(/^https?:\/\//,'').replace(/\/$/,''),user:$('user').value,pass:$('pass').value};
   say('Connecting...');const d=await api('/api/getservices');localStorage.pom=JSON.stringify(cfg);
-  $('bouquet').replaceChildren(...d.services.map(s=>{const o=el('option','',s.servicename);o.value=s.servicereference;return o}));
-  show('ch');say('Connected');await loadList();await nowPlaying()});
+  $('bouquet').replaceChildren(...d.services.map(s=>{const o=el('option','',clean(s.servicename));o.value=s.servicereference;return o}));
+  $('pickName').textContent=($('bouquet').options[0]||{}).textContent||'Bouquets';show('ch');say('Connected');await loadList();await nowPlaying()});
 const loadList=run(async()=>{const ref=$('bouquet').value;channels=(await api('/api/getservices?sRef='+enc(ref))).services;
   epg={};epgNext={};draw();
   try{(await api('/api/epgnow?bRef='+enc(ref))).events.forEach(e=>epg[e.sref]=e.title);draw()}catch(e){}
   try{(await api('/api/epgnext?bRef='+enc(ref))).events.forEach(e=>epgNext[e.sref]=e.title);draw()}catch(e){}
 });
-function draw(){const q=$('find').value.toLowerCase();
-  $('list').replaceChildren(...channels.filter(c=>c.servicename.toLowerCase().includes(q)).slice(0,300).map(c=>{
-    const row=el('div','card ch'),info=el('div');
-    info.append(el('b','',c.servicename),el('small','',epg[c.servicereference]||''));
-    if(c.servicereference.startsWith('1:64:')){row.append(info);return row}
-    const play=el('button','r','\u25B6');
-    play.onclick=(e)=>{e.stopPropagation();stream(c.servicereference, c.servicename, epg[c.servicereference]||'', epgNext[c.servicereference]||'')};
-    info.onclick=(e)=>{e.stopPropagation();openCtxMenu(c.servicereference, c.servicename)};
-    row.append(info,play);return row}))}
+const clean=n=>(String(n).replace(/[^\p{L}\p{M}\p{N}\s.\/\-+&()'!:,|#]/gu,' ').replace(/\s+/g,' ').trim())||String(n);
+function draw(){const q=$('find').value.toLowerCase();let no=0;
+  $('list').replaceChildren(...channels.map(c=>{
+    const mark=c.servicereference.startsWith('1:64:'),name=clean(c.servicename);if(!mark)no++;
+    if(!name.toLowerCase().includes(q))return null;
+    const row=el('div','card ch'+(mark?' mark':'')),info=el('div');
+    if(mark){row.textContent=name;return row}
+    info.append(el('b','',name),el('small','',epg[c.servicereference]||''));
+    const play=el('button','','\u25B6');
+    play.onclick=e=>{e.stopPropagation();stream(c.servicereference,name,epg[c.servicereference]||'',epgNext[c.servicereference]||'')};
+    info.onclick=e=>{e.stopPropagation();openCtxMenu(c.servicereference,name)};
+    row.append(el('span','num',no),info,play);return row}).filter(Boolean).slice(0,300))}
+$('pick').onclick=()=>{const sel=$('bouquet');$('sheetList').replaceChildren(...[...sel.options].map(o=>{
+    const b=el('button',o.value===sel.value?'on':'',o.textContent);
+    b.onclick=()=>{sel.value=o.value;$('pickName').textContent=o.textContent;$('sheet').classList.remove('on');$('find').value='';loadList()};return b}));
+  $('sheet').classList.add('on')};
+$('sheet').onclick=e=>{if(e.target===$('sheet'))$('sheet').classList.remove('on')};
 function stream(ref, title, program, next){
   currentStreamRef=ref;
   var t = title || '';
@@ -218,7 +274,9 @@ async function poll(){if(busy||page!=='sig'||!cfg.ip||document.hidden)return;bus
     if(db!=null){peak=Math.max(peak,db);low=Math.min(low,db);$('peak').textContent=peak.toFixed(1);$('min').textContent=low.toFixed(1)}
     if(beeping&&snr>0)Pom.beep(30+snr*3)}catch(e){say('Signal: '+e.message)}busy=false}
 
-const grabShot=async()=>{say('Grabbing...');shot=await raw('/grab?format=jpg&r=1920');$('shot').src='data:image/jpeg;base64,'+shot;$('shot').style.display='block';$('shotImg').src='data:image/jpeg;base64,'+shot;say('')};
+const grabShot=async()=>{say('Grabbing...');const data=await raw('/grab?format=jpg&r=1280&mode=all&t='+Date.now());
+  if(!data.startsWith('/9j/'))throw new Error('the receiver did not send a picture');
+  shot=data;$('shot').src=$('shotImg').src='data:image/jpeg;base64,'+shot;$('shot').style.display='block';$('noShot').style.display='none';say('')};
 $('grab').onclick=run(grabShot);
 $('openShot').onclick=()=>{if(!shot){say('Take a screenshot first');return}
   $('shotImg').src='data:image/jpeg;base64,'+shot;
@@ -227,7 +285,7 @@ function closeShot(){$('shotPage').classList.remove('on')}
 const reloadShot=run(async()=>{await grabShot()});
 const saveShot=()=>shot?Pom.picture(shot,false):say('Take a screenshot first');
 const shareShot=()=>shot?Pom.picture(shot,true):say('Take a screenshot first');
-$('share').onclick=shareShot;
+$('share').onclick=shareShot;$('save').onclick=saveShot;
 
 function fmtTime(t){if(!t)return '-';try{const d=new Date(t);return d.toLocaleString('en-GB',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return t}}
 const openStreamInfo=async(ref, name)=>{
@@ -293,10 +351,17 @@ const ctxAction=run(async(kind)=>{
 });
 
 $('send').onclick=run(async()=>{const t=$('text').value.trim();if(!t)return;await api('/api/message?type=1&timeout=10&text='+enc(t));say('Sent');$('text').value=''});
-[[['Power',116,'r'],['Menu',139],['EPG',358],['Info',358+0]],[['CH +',402,'g'],['\u25B2',103],['Vol +',115,'y']],[['\u25C0',105],['OK',352,'r'],['\u25B6',106]],
- [['CH -',403,'g'],['\u25BC',108],['Vol -',114,'y']],[['Exit',174],['Mute',113],['Audio',392]],[[1,2],[2,3],[3,4]],[[4,5],[5,6],[6,7]],[[7,8],[8,9],[9,10]],[['TV',377],[0,11],['Radio',385]]]
-.forEach((keys,n)=>{if(n===0)keys=[['Power',116,'r'],['Menu',139],['EPG',365],['Info',358]];const row=el('div','row');
-  keys.forEach(k=>{const b=el('button',k[2]||'',k[0]);b.onclick=run(async()=>{await api('/api/remotecontrol?command='+k[1])});row.append(b)});$('remote').append(row)});
+function key(label,code,cls){const b=el('button',cls||'',label);b.onclick=run(async()=>{if(navigator.vibrate)navigator.vibrate(20);await api('/api/remotecontrol?command='+code)});return b}
+function box(cls,...kids){const d=el('div',cls);d.append(...kids);return d}
+$('remote').append(
+  box('keys',key('Power',116,'r'),key('Mute',113),key('Menu',139)),
+  box('colors',key('',398,'r'),key('',399,'g'),key('',400,'y'),key('',401)),
+  box('keys',key('EPG',365),key('Info',358),key('Exit',174)),
+  box('pad',box('rock',key('+',115),el('span','','VOL'),key('\u2212',114)),
+    box('dpad',key('\u25B2',103,'u'),key('\u25C0',105,'l'),key('OK',352,'ok'),key('\u25B6',106,'rt'),key('\u25BC',108,'d')),
+    box('rock',key('+',402),el('span','','CH'),key('\u2212',403))),
+  box('keys',...[1,2,3,4,5,6,7,8,9].map(n=>key(n,n+1)),key('TV',377),key('0',11),key('Radio',385)),
+  box('keys',key('Audio',392),key('Text',388),key('Sub',370)));
 
 $('connect').onclick=connect;$('bouquet').onchange=loadList;$('find').oninput=draw;
 $('beep').onclick=()=>{beeping=!beeping;$('beep').textContent='Dish beep: '+(beeping?'on':'off')};
