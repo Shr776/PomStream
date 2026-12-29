@@ -28,6 +28,9 @@ import android.widget.Toast;
 import androidx.annotation.OptIn;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackGroup;
@@ -72,6 +75,10 @@ public class MainActivity extends Activity {
     private boolean controlsVisible = true;
     private String currentUrl = null;
     private String currentTitle = "";
+    private String currentUser = "", currentPass = "";
+    private boolean triedHls = false;
+    private LinearLayout multiView;
+    private final List<ExoPlayer> multiPlayers = new ArrayList<>();
     private final List<TrackInfo> audioTracks = new ArrayList<>();
     private final List<TrackInfo> subtitleTracks = new ArrayList<>();
 
@@ -330,7 +337,10 @@ public class MainActivity extends Activity {
         exoPlayer.addListener(new Player.Listener() {
             @Override
             public void onPlayerError(PlaybackException error) {
-                toast("Play error: " + error.getMessage());
+                if (!triedHls && currentUrl != null) {
+                    triedHls = true;
+                    load(true);
+                } else toast("Play error: " + error.getErrorCodeName());
             }
             @Override
             public void onPlaybackStateChanged(int state) {
@@ -365,16 +375,111 @@ public class MainActivity extends Activity {
         playerView.setPlayer(exoPlayer);
     }
 
+    private DefaultMediaSourceFactory sources(String url, String user, String pass) {
+        String agent = "PomStream";
+        int at = url.indexOf("#User-Agent=");
+        if (at >= 0) agent = Uri.decode(url.substring(at + 12).split("&")[0]);
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+                .setUserAgent(agent).setAllowCrossProtocolRedirects(true);
+        if (user != null && !user.isEmpty()) {
+            java.util.Map<String, String> headers = new java.util.HashMap<>();
+            headers.put("Authorization", "Basic " + Base64.encodeToString((user + ":" + pass).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP));
+            http.setDefaultRequestProperties(headers);
+        }
+        return new DefaultMediaSourceFactory(http);
+    }
+
+    private MediaItem item(String url, boolean hls) {
+        int hash = url.indexOf('#');
+        MediaItem.Builder b = new MediaItem.Builder().setUri(hash < 0 ? url : url.substring(0, hash));
+        if (hls) b.setMimeType(MimeTypes.APPLICATION_M3U8);
+        return b.build();
+    }
+
+    private void load(boolean hls) {
+        exoPlayer.setMediaSource(sources(currentUrl, currentUser, currentPass).createMediaSource(item(currentUrl, hls)));
+        exoPlayer.prepare();
+        exoPlayer.play();
+    }
+
+    private void startMulti(String[] urls, String[] names, String user, String pass) {
+        stopPlayer();
+        stopMulti();
+        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        multiView = new LinearLayout(this);
+        multiView.setOrientation(LinearLayout.VERTICAL);
+        multiView.setBackgroundColor(Color.BLACK);
+        final List<TextView> labels = new ArrayList<>();
+        LinearLayout row = null;
+        for (int i = 0; i < urls.length; i++) {
+            if (i % 2 == 0) {
+                row = new LinearLayout(this);
+                multiView.addView(row, new LinearLayout.LayoutParams(-1, 0, 1f));
+            }
+            final int index = i;
+            FrameLayout cell = new FrameLayout(this);
+            PlayerView view = new PlayerView(this);
+            view.setUseController(false);
+            cell.addView(view);
+            TextView label = new TextView(this);
+            label.setTextColor(Color.WHITE);
+            label.setBackgroundColor(i == 0 ? 0xCCFF1F4F : 0x99000000);
+            label.setPadding(dp(8), dp(3), dp(8), dp(3));
+            label.setText(names[i]);
+            labels.add(label);
+            cell.addView(label, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
+            ExoPlayer p = new ExoPlayer.Builder(this, new DefaultRenderersFactory(this)
+                    .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+                    .setEnableDecoderFallback(true)).build();
+            p.addListener(new Player.Listener() {
+                @Override
+                public void onPlayerError(PlaybackException error) {
+                    labels.get(index).setText(names[index] + " - cannot play");
+                }
+            });
+            view.setPlayer(p);
+            p.setVolume(i == 0 ? 1f : 0f);
+            p.setMediaSource(sources(urls[i], user, pass).createMediaSource(item(urls[i], false)));
+            p.prepare();
+            p.play();
+            multiPlayers.add(p);
+            cell.setOnClickListener(v -> {
+                for (int k = 0; k < multiPlayers.size(); k++) {
+                    multiPlayers.get(k).setVolume(k == index ? 1f : 0f);
+                    labels.get(k).setBackgroundColor(k == index ? 0xCCFF1F4F : 0x99000000);
+                }
+            });
+            row.addView(cell, new LinearLayout.LayoutParams(0, -1, 1f));
+        }
+        web.setVisibility(View.GONE);
+        root.addView(multiView, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void stopMulti() {
+        for (ExoPlayer p : multiPlayers) p.release();
+        multiPlayers.clear();
+        if (multiView != null) {
+            root.removeView(multiView);
+            multiView = null;
+            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            web.setVisibility(View.VISIBLE);
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        stopMulti();
+    }
+
     private void playUrl(String url, String title, String program, String next) {
         initExoPlayer();
         currentUrl = url;
         currentTitle = title != null ? title : "Streaming";
         web.setVisibility(View.GONE);
         playerView.setVisibility(View.VISIBLE);
-        MediaItem mediaItem = MediaItem.fromUri(url);
-        exoPlayer.setMediaItem(mediaItem);
-        exoPlayer.prepare();
-        exoPlayer.play();
+        triedHls = false;
+        load(false);
         showOverlay(currentTitle, program, next);
     }
 
@@ -401,7 +506,8 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (playerView.getVisibility() == View.VISIBLE) stopPlayer();
+        if (multiView != null) stopMulti();
+        else if (playerView.getVisibility() == View.VISIBLE) stopPlayer();
         else super.onBackPressed();
     }
 
@@ -554,6 +660,8 @@ public class MainActivity extends Activity {
                          final String title, final String program, final String next) {
             runOnUiThread(() -> {
                 try {
+                    currentUser = user;
+                    currentPass = pass;
                     playUrl(address, title, program, next);
                 } catch (Exception e) {
                     toast("Play error: " + e.getMessage());
@@ -561,7 +669,22 @@ public class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface public void stopPlayer() { runOnUiThread(() -> stopPlayer()); }
+        @JavascriptInterface public void stopPlayer() { runOnUiThread(() -> MainActivity.this.stopPlayer()); }
+
+        @JavascriptInterface
+        public void multi(final String urls, final String names, final String user, final String pass) {
+            runOnUiThread(() -> startMulti(urls.split("\n"), names.split("\n"), user, pass));
+        }
+
+        @JavascriptInterface
+        public void open(final String link) {
+            if (!link.startsWith("https://")) return;
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link)));
+                } catch (Exception e) { toast("No app can open this link"); }
+            });
+        }
 
         @JavascriptInterface
         public void picture(String base64, boolean share) {

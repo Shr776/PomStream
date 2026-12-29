@@ -72,8 +72,8 @@ nav button.on{background:#ff1f4f26;color:#fff;text-shadow:none;box-shadow:inset 
 #bouquet{display:none}
 #list .ch{border-color:#ffffff14;box-shadow:none;padding:9px 10px;margin-bottom:6px;gap:12px}
 #list .ch .num{flex:none;width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:#1ea8ff22;color:var(--b)}
-#list .ch b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#list .ch small{color:#9d97c4;font-size:12px}
+#list .ch b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list .ch small{color:#9d97c4;font-size:11px}
 #list .ch button{flex:none;width:42px;height:42px;min-height:42px;border-radius:50%;padding:0;background:linear-gradient(135deg,#ff1f4f,#ff6a3d)}
 #list .mark{justify-content:center;color:var(--y);font-size:13px;background:none;border:0;text-transform:uppercase;letter-spacing:1px}
 #sheet{position:fixed;inset:0;background:#000a;z-index:300;display:none;align-items:flex-end}
@@ -107,6 +107,21 @@ nav button.on{background:#ff1f4f26;color:#fff;text-shadow:none;box-shadow:inset 
 .dpad .ok{left:31%;top:31%;width:38%;height:38%;background:linear-gradient(135deg,#ff1f4f,#b014c9);box-shadow:0 0 14px #ff1f4f88}
 .colors{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}
 .colors button{min-height:14px;height:14px;padding:0;border-radius:8px}
+#tools.on{display:flex;flex-direction:column}
+#remote{order:-1;max-width:330px;width:100%;margin:0 auto 14px;background:linear-gradient(160deg,#2b2b31,#0d0d10 60%);border:2px solid #44444d;border-radius:46px 46px 90px 90px;padding:20px 18px 46px;box-shadow:inset 0 0 14px #000,0 10px 26px #000a}
+#remote .rk{display:grid;grid-template-columns:repeat(3,1fr);gap:9px 16px;margin-bottom:12px}
+#remote button{background:linear-gradient(#3a3a42,#1c1c21);border:1px solid #55555f;border-radius:20px;min-height:36px;padding:6px;font-size:12px;box-shadow:0 3px 0 #000}
+#remote button.power{background:#d3122f;border-radius:50%;width:44px;height:44px}
+#remote .colors{margin:4px 0 14px}#remote .colors button{min-height:13px;height:13px}
+#remote .colors .r{background:var(--r)}#remote .colors .g{background:var(--g)}#remote .colors .y{background:var(--y)}#remote .colors .bl{background:var(--b)}
+#remote .dpad{background:radial-gradient(circle,#0d0d10 36%,#34343c 37%);border-color:#66666f;box-shadow:0 4px 10px #000}
+#remote .dpad button{background:none;border:0;box-shadow:none}#remote .dpad .ok{background:#222228;border:2px solid #66666f;border-radius:50%}
+#remote .rock{background:#26262c}#remote .rock button{background:none;border:0;box-shadow:none;font-size:20px}
+.brand{text-align:center;color:#8a8a94;font-weight:700;letter-spacing:3px;margin-top:8px}
+.about{text-align:center;border-color:#ff1f4f99;background:linear-gradient(160deg,#3a0718,#14060c)}
+.about .logo{width:74px;height:74px;margin:4px auto 8px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;background:linear-gradient(135deg,#ff1f4f,#8a0028);box-shadow:0 0 20px #ff1f4f99}
+.about button{display:block;width:100%;margin-top:8px;background:#ffffff0f;border:1px solid #ff1f4f66;text-align:left;word-break:break-all}
+.about small{display:block;color:#ff9db0}
 </style>
 </head>
 <body>
@@ -149,6 +164,8 @@ nav button.on{background:#ff1f4f26;color:#fff;text-shadow:none;box-shadow:inset 
     <button onclick="ctxAction('epg')">Browse EPG</button>
     <button onclick="ctxAction('zap')">Zap</button>
     <button onclick="ctxAction('stream')">Stream</button>
+    <button onclick="ctxAction('m2')">Multi view: 2 channels</button>
+    <button onclick="ctxAction('m4')">Multi view: 4 channels</button>
     <button class="cancel" onclick="closeCtxMenu()">Cancel</button>
   </div>
 </div>
@@ -163,7 +180,7 @@ nav button.on{background:#ff1f4f26;color:#fff;text-shadow:none;box-shadow:inset 
 </section>
 
 <section id="sig">
-  <div class="card"><svg id="gauge" viewBox="0 0 300 250"></svg></div>
+  <div class="card"><svg id="gauge" viewBox="0 0 300 250"></svg><button id="style" class="r" style="width:100%">Red glass apple view</button></div>
   <div class="card">SNR <b id="snrT">-</b><div class="bar"><i id="snrB" style="background:linear-gradient(90deg,#ff1f4f,#ffe000,#00e676)"></i></div>
   AGC <b id="agcT">-</b><div class="bar"><i id="agcB" style="background:linear-gradient(90deg,#1ea8ff,#b14dff,#ff2bd0)"></i></div></div>
   <div class="stats"><div>PEAK<b id="peak">-</b></div><div>BER<b id="ber">-</b></div><div>MIN<b id="min">-</b></div></div>
@@ -184,19 +201,21 @@ nav button.on{background:#ff1f4f26;color:#fff;text-shadow:none;box-shadow:inset 
   <div class="card"><input id="ip" placeholder="Receiver IP, e.g. 192.168.1.176" inputmode="decimal">
   <input id="user" placeholder="User (if set)" autocapitalize="off"><input id="pass" type="password" placeholder="Password (if set)">
   <button class="g" id="connect" style="width:100%">Connect</button></div>
-  <div class="card">Phone and receiver must be on the same network. OpenWebif must be installed on the receiver. To watch a channel, install VLC.</div>
+  <div class="card">Phone and receiver must be on the same network. OpenWebif must be installed on the receiver. Channels play inside the app.</div>
+  <div class="card about" id="about"></div>
 </section>
 
-<div id="sheet"><div class="box"><h3>Bouquets</h3><div id="sheetList"></div></div></div>
+<div id="sheet"><div class="box"><h3 id="sheetTitle">Bouquets</h3><div id="sheetList"></div></div></div>
 
 <nav><button data-p="ch"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4zM8 3l4 4 4-4"/></svg>Channels</button><button data-p="sig"><svg viewBox="0 0 24 24"><path d="M4 20v-4M10 20v-8M16 20V8M22 20V4"/></svg>Signal</button><button data-p="tools"><svg viewBox="0 0 24 24"><path d="M7 2h10v20H7zM10 6h4M10 11h.01M14 11h.01M10 15h.01M14 15h.01"/></svg>Remote</button><button data-p="set"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6"/></svg>Settings</button></nav>
 
 <script>
-const $=id=>document.getElementById(id), wait={}; let seq=0, cfg={ip:'',user:'',pass:''}, page='set', channels=[], epg={}, epgNext={}, shot='', peak=0, low=99, beeping=false, busy=false, currentStreamRef=null, currentChannelName='', ctxRef=null, ctxName='';
+const $=id=>document.getElementById(id), wait={}; let seq=0, cfg={ip:'',user:'',pass:''}, page='set', channels=[], epg={}, epgNext={}, shot='', peak=0, low=999, beeping=false, busy=false, currentStreamRef=null, currentChannelName='', ctxRef=null, ctxName='';
 try{Object.assign(cfg,JSON.parse(localStorage.pom||'{}'))}catch(e){}
 window.pomReply=(id,ok,data)=>{const w=wait[id];delete wait[id];if(!w)return;ok?w[0](data):w[1](new Error(atob(data)))};
 const raw=path=>new Promise((yes,no)=>{wait[++seq]=[yes,no];Pom.get(seq,'http://'+cfg.ip+path,cfg.user,cfg.pass)});
-const api=async path=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(await raw(path)),c=>c.charCodeAt(0))));
+const dec=s=>{const t=document.createElement('textarea');t.innerHTML=s;return t.value};
+const api=async path=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(await raw(path)),c=>c.charCodeAt(0))),(k,v)=>typeof v==='string'&&/title|desc|name|station/i.test(k)?dec(v):v);
 const enc=encodeURIComponent, say=t=>{$('msg').textContent=t;if(t)setTimeout(()=>{if($('msg').textContent===t)$('msg').textContent=''},3500)};
 const run=f=>async(...a)=>{try{await f(...a)}catch(e){say('Error: '+e.message)}};
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
@@ -211,9 +230,10 @@ const connect=run(async()=>{cfg={ip:$('ip').value.trim().replace(/^https?:\/\//,
   $('pickName').textContent=($('bouquet').options[0]||{}).textContent||'Bouquets';show('ch');say('Connected');await loadList();await nowPlaying()});
 const loadList=run(async()=>{const ref=$('bouquet').value;channels=(await api('/api/getservices?sRef='+enc(ref))).services;
   epg={};epgNext={};draw();
-  try{(await api('/api/epgnow?bRef='+enc(ref))).events.forEach(e=>epg[e.sref]=e.title);draw()}catch(e){}
-  try{(await api('/api/epgnext?bRef='+enc(ref))).events.forEach(e=>epgNext[e.sref]=e.title);draw()}catch(e){}
+  await loadEpg();
 });
+async function loadEpg(){const ref=$('bouquet').value;if(!ref)return;
+  for(const [p,map] of [['epgnow',epg],['epgnext',epgNext]])try{(await api('/api/'+p+'?bRef='+enc(ref))).events.forEach(e=>map[e.sref]=e.title&&e.title!=='N/A'?e.title:'');draw()}catch(e){}}
 const clean=n=>(String(n).replace(/[^\p{L}\p{M}\p{N}\s.\/\-+&()'!:,|#]/gu,' ').replace(/\s+/g,' ').trim())||String(n);
 function draw(){const q=$('find').value.toLowerCase();let no=0;
   $('list').replaceChildren(...channels.map(c=>{
@@ -226,7 +246,7 @@ function draw(){const q=$('find').value.toLowerCase();let no=0;
     play.onclick=e=>{e.stopPropagation();stream(c.servicereference,name,epg[c.servicereference]||'',epgNext[c.servicereference]||'')};
     info.onclick=e=>{e.stopPropagation();openCtxMenu(c.servicereference,name)};
     row.append(el('span','num',no),info,play);return row}).filter(Boolean).slice(0,300))}
-$('pick').onclick=()=>{const sel=$('bouquet');$('sheetList').replaceChildren(...[...sel.options].map(o=>{
+$('pick').onclick=()=>{$('sheetTitle').textContent='Bouquets';const sel=$('bouquet');$('sheetList').replaceChildren(...[...sel.options].map(o=>{
     const b=el('button',o.value===sel.value?'on':'',o.textContent);
     b.onclick=()=>{sel.value=o.value;$('pickName').textContent=o.textContent;$('sheet').classList.remove('on');$('find').value='';loadList()};return b}));
   $('sheet').classList.add('on')};
@@ -243,7 +263,8 @@ function stream(ref, title, program, next){
   }
   if(!p && epg[ref]) p = epg[ref];
   if(!n && epgNext[ref]) n = epgNext[ref];
-  Pom.play('http://'+cfg.ip.split(':')[0]+':8001/'+enc(ref).replace(/%3A/g,':') , cfg.user||'', cfg.pass||'', t || 'Streaming', p, n);
+  const ip=iptv(ref);
+  Pom.play(ip||dvbUrl(ref), ip?'':cfg.user, ip?'':cfg.pass, t || 'Streaming', p, n);
 }
 window.pomZap=function(dir){
   if(!currentStreamRef)return;
@@ -260,7 +281,9 @@ window.pomZap=function(dir){
 };
 const nowPlaying=run(async()=>{const s=await api('/api/statusinfo');$('now').textContent='\u25CF On TV: '+(s.currservice_station||s.currservice_name||'-')});
 
-function gauge(db,pct){const NS='http://www.w3.org/2000/svg',g=$('gauge');g.replaceChildren();
+let orbView=localStorage.orb==='1',last=[null,0];
+function gauge(db,pct){last=[db,pct];const NS='http://www.w3.org/2000/svg',g=$('gauge');g.replaceChildren();
+  if(orbView){orb(g,db,pct);return}
   const add=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);g.append(e);return e};
   const v=db==null?pct/100:Math.min(db/20,1);
   for(let i=0;i<46;i++){const t=i/45,a=(135+t*270)*Math.PI/180,on=v>0&&t<=v,c='hsl('+Math.round(t*140)+',100%,52%)',r=on&&i%5==0?136:128;
@@ -269,9 +292,9 @@ function gauge(db,pct){const NS='http://www.w3.org/2000/svg',g=$('gauge');g.repl
   const txt=(s,y,size,c)=>add('text',{x:150,y:y,'text-anchor':'middle',fill:c,'font-size':size,'font-weight':'bold'}).textContent=s;
   txt(db==null?pct+'%':db.toFixed(2),160,48,'#ffe000');txt(db==null?'SNR':'dB',190,20,'#00e676')}
 async function poll(){if(busy||page!=='sig'||!cfg.ip||document.hidden)return;busy=true;
-  try{const s=await api('/api/signal'),snr=parseInt(s.snr)||0,agc=parseInt(s.agc)||0,db=isNaN(parseFloat(s.snrdb))?null:parseFloat(s.snrdb);
+  try{const s=await api('/api/signal'),snr=parseInt(s.snr)||0,agc=parseInt(s.agc)||0,d=parseFloat(s.snr_db??s.snrdb),db=isNaN(d)?null:d;
     gauge(db,snr);$('snrT').textContent=snr+'%';$('agcT').textContent=agc+'%';$('snrB').style.width=snr+'%';$('agcB').style.width=agc+'%';$('ber').textContent=s.ber??'-';
-    if(db!=null){peak=Math.max(peak,db);low=Math.min(low,db);$('peak').textContent=peak.toFixed(1);$('min').textContent=low.toFixed(1)}
+    const val=db!=null?db:snr;if(val>0){peak=Math.max(peak,val);low=Math.min(low,val);const u=db!=null?' dB':'%';$('peak').textContent=+peak.toFixed(1)+u;$('min').textContent=+low.toFixed(1)+u}
     if(beeping&&snr>0)Pom.beep(30+snr*3)}catch(e){say('Signal: '+e.message)}busy=false}
 
 const grabShot=async()=>{say('Grabbing...');const data=await raw('/grab?format=jpg&r=1280&mode=all&t='+Date.now());
@@ -287,7 +310,7 @@ const saveShot=()=>shot?Pom.picture(shot,false):say('Take a screenshot first');
 const shareShot=()=>shot?Pom.picture(shot,true):say('Take a screenshot first');
 $('share').onclick=shareShot;$('save').onclick=saveShot;
 
-function fmtTime(t){if(!t)return '-';try{const d=new Date(t);return d.toLocaleString('en-GB',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return t}}
+function fmtTime(t){if(!t)return '-';try{const d=new Date(t*1000);return d.toLocaleString('en-GB',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return t}}
 const openStreamInfo=async(ref, name)=>{
   $('stService').textContent=name||'-';
   $('stProvider').textContent='-';
@@ -301,21 +324,19 @@ const openStreamInfo=async(ref, name)=>{
   currentChannelName=name||'';
   $('streamPage').classList.add('on');
   try{
-    const [now, next] = await Promise.all([
-      api('/api/epgnow?bRef='+enc(ref)).catch(()=>null),
-      api('/api/epgnext?bRef='+enc(ref)).catch(()=>null)
-    ]);
+    const ev=((await api('/api/epgservice?sRef='+enc(ref))).events||[]).filter(e=>e.title&&e.title!=='N/A');
+    const now={events:ev.slice(0,1)},next={events:ev.slice(1,2)};
     if(now && now.events && now.events.length){
       const e=now.events[0];
       $('stNowTitle').textContent=e.title||'-';
-      $('stNowTime').textContent=fmtTime(e.begin)+' - '+fmtTime(e.end);
-      $('stNowDesc').textContent=e.shortdesc||e.description||'';
+      $('stNowTime').textContent=fmtTime(e.begin_timestamp)+' - '+fmtTime(e.begin_timestamp+e.duration_sec);
+      $('stNowDesc').textContent=e.longdesc||e.shortdesc||'';
     } else { $('stNowTitle').textContent='No EPG'; }
     if(next && next.events && next.events.length){
       const e=next.events[0];
       $('stNextTitle').textContent=e.title||'-';
-      $('stNextTime').textContent=fmtTime(e.begin)+' - '+fmtTime(e.end);
-      $('stNextDesc').textContent=e.shortdesc||e.description||'';
+      $('stNextTime').textContent=fmtTime(e.begin_timestamp)+' - '+fmtTime(e.begin_timestamp+e.duration_sec);
+      $('stNextDesc').textContent=e.longdesc||e.shortdesc||'';
     } else { $('stNextTitle').textContent='No EPG'; }
   }catch(e){ $('stNowTitle').textContent='EPG error'; }
 };
@@ -340,7 +361,10 @@ const ctxAction=run(async(kind)=>{
   closeCtxMenu();
   if(!ctxRef)return;
   if(kind==='info'){ await openStreamInfo(ctxRef, ctxName); }
-  else if(kind==='epg'){ say('EPG not implemented yet'); }
+  else if(kind==='epg'){ const d=await api('/api/epgservice?sRef='+enc(ctxRef));$('sheetTitle').textContent=ctxName;
+    $('sheetList').replaceChildren(...(d.events||[]).slice(0,60).map(e=>el('button','',fmtTime(e.begin_timestamp)+'  '+(e.title||'-'))));$('sheet').classList.add('on'); }
+  else if(kind==='m2'){ multi(ctxRef,2); }
+  else if(kind==='m4'){ multi(ctxRef,4); }
   else if(kind==='zap'){
     say('Zapping to '+ctxName+'...');
     await api('/api/zap?sRef='+enc(ctxRef));
@@ -354,22 +378,56 @@ $('send').onclick=run(async()=>{const t=$('text').value.trim();if(!t)return;awai
 function key(label,code,cls){const b=el('button',cls||'',label);b.onclick=run(async()=>{if(navigator.vibrate)navigator.vibrate(20);await api('/api/remotecontrol?command='+code)});return b}
 function box(cls,...kids){const d=el('div',cls);d.append(...kids);return d}
 $('remote').append(
-  box('keys',key('Power',116,'r'),key('Mute',113),key('Menu',139)),
-  box('colors',key('',398,'r'),key('',399,'g'),key('',400,'y'),key('',401)),
-  box('keys',key('EPG',365),key('Info',358),key('Exit',174)),
+  box('rk',key('\u23FB',116,'power'),el('span'),key('Mute',113)),
+  box('rk',...[1,2,3,4,5,6,7,8,9].map(n=>key(n,n+1)),key('\u2039',412),key('0',11),key('\u203A',407)),
+  box('colors',key('',398,'r'),key('',399,'g'),key('',400,'y'),key('',401,'bl')),
+  box('rk',key('Info',358),key('Menu',139),key('EPG',365)),
   box('pad',box('rock',key('+',115),el('span','','VOL'),key('\u2212',114)),
     box('dpad',key('\u25B2',103,'u'),key('\u25C0',105,'l'),key('OK',352,'ok'),key('\u25B6',106,'rt'),key('\u25BC',108,'d')),
     box('rock',key('+',402),el('span','','CH'),key('\u2212',403))),
-  box('keys',...[1,2,3,4,5,6,7,8,9].map(n=>key(n,n+1)),key('TV',377),key('0',11),key('Radio',385)),
-  box('keys',key('Audio',392),key('Text',388),key('Sub',370)));
+  box('rk',key('Audio',392),key('Exit',174),key('Help',138)),
+  box('rk',key('\u23EA',168),key('\u23EF',207),key('\u23E9',208),key('\u23F9',128),key('\u23FA',167),key('PVR',393)),
+  box('rk',key('TV',377),key('Radio',385),key('Text',388),key('Sub',370)),
+  el('div','brand','PomStream'));
 
 $('connect').onclick=connect;$('bouquet').onchange=loadList;$('find').oninput=draw;
 $('beep').onclick=()=>{beeping=!beeping;$('beep').textContent='Dish beep: '+(beeping?'on':'off')};
-$('reset').onclick=()=>{peak=0;low=99;$('peak').textContent=$('min').textContent='-'};
+$('reset').onclick=()=>{peak=0;low=999;$('peak').textContent=$('min').textContent='-'};
 $('ip').value=cfg.ip;$('user').value=cfg.user;$('pass').value=cfg.pass;gauge(0,0);show('set');
 setInterval(()=>$('clock').innerHTML=new Date().toLocaleTimeString('en-GB')+'<br>'+new Date().toLocaleDateString('en-GB'),1000);
 setInterval(poll,1000);setInterval(()=>{if(page==='ch'&&cfg.ip&&!document.hidden)nowPlaying()},10000);
 if(cfg.ip)connect();
+
+/* links shown in Settings: add or change lines here */
+const ABOUT=[['Telegram channel','https://t.me/VuSolo']];
+$('about').append(el('div','logo','Pom'),el('h3','','VuSolo'),el('small','','Designer of PomStream'),
+  ...ABOUT.map(([t,u])=>{const b=el('button');b.append(el('small','',t),document.createTextNode(u));b.onclick=()=>Pom.open(u);return b}));
+const host=()=>cfg.ip.split(':')[0];
+function dvbUrl(ref){return 'http://'+host()+':8001/'+enc(ref).replace(/%3A/g,':')}
+function iptv(ref){const u=ref.split(':')[10]||'';if(!/(:|%3a)\/\//i.test(u))return '';
+  let x=u;try{x=decodeURIComponent(u)}catch(e){x=u.replace(/%3a/gi,':')}
+  return x.replace(/\/\/(127\.0\.0\.1|localhost)/,'//'+host())}
+function multi(ref,n){const tp=r=>r.split(':').slice(4,7).join(':'),dvb=c=>c.servicereference.startsWith('1:0:')&&!iptv(c.servicereference);
+  const first=channels.find(c=>c.servicereference===ref);
+  if(!first||!dvb(first)){say('Multi view works with satellite channels only');return}
+  const list=[first,...channels.filter(c=>c!==first&&dvb(c)&&tp(c.servicereference)===tp(ref))].slice(0,n);
+  if(list.length<2){say('No other channel of this frequency in this bouquet');return}
+  Pom.multi(list.map(c=>dvbUrl(c.servicereference)).join('\n'),list.map(c=>clean(c.servicename)).join('\n'),cfg.user,cfg.pass)}
+function orb(g,db,pct){const NS='http://www.w3.org/2000/svg',v=Math.max(0,Math.min(pct/100,1));
+  const add=(t,a,x)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x!=null)e.textContent=x;g.append(e);return e};
+  const P=(a,r)=>[150+r*Math.cos(a*Math.PI/180),185+r*Math.sin(a*Math.PI/180)];
+  [[104,'#ff1f4f',.25],[100,'#ff2448',1],[95,'#7a0022',1],[82,'#3a0010',1],[70,'#14020a',1]].forEach(([r,f,o])=>add('path',{d:'M'+(150-r)+' 240V185A'+r+' '+r+' 0 0 1 '+(150+r)+' 185V240Z',fill:f,opacity:o}));
+  const c=180+v*180,out=[],inn=[];for(let t=-30;t<=30;t+=3){out.push(P(c+t,99+10*Math.exp(-((t/9)**2))));inn.unshift(P(c+t,97-9*Math.exp(-((t/14)**2))))}
+  add('polygon',{points:out.concat(inn).join(' '),fill:'#ffaab9',style:'filter:drop-shadow(0 0 6px #ff2850)'});
+  const [x,y]=P(c,100);add('circle',{cx:x,cy:y,r:5,fill:'#fff'});
+  for(let k=0;k<=12;k++){const [a,b]=P(180+k*15,116);add('circle',{cx:a,cy:b,r:k%3?1:2,fill:'#ffbec8'})}
+  [['0',180],['50',270],['100',360]].forEach(([t,a])=>{const [x,y]=P(a,132);add('text',{x,y:y+4,fill:'#ffcdd4','font-size':10,'text-anchor':'middle'},t)});
+  add('text',{x:150,y:180,fill:'#fff','font-size':36,'font-weight':'bold','text-anchor':'middle'},db==null?pct+'%':db.toFixed(2)+' dB');
+  add('text',{x:150,y:208,fill:'#ff8a9b','font-size':18,'text-anchor':'middle'},'SNR '+pct+'%')}
+function styleLabel(){$('style').textContent=orbView?'Classic view':'Red glass apple view'}
+$('style').onclick=()=>{orbView=!orbView;localStorage.orb=orbView?'1':'0';styleLabel();gauge(...last)};
+styleLabel();gauge(0,0);
+setInterval(()=>{if(page==='ch'&&cfg.ip&&!document.hidden)loadEpg()},60000);
 </script>
 </body>
 </html>
