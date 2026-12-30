@@ -122,6 +122,13 @@ nav button.on{background:#ff1f4f26;color:#fff;text-shadow:none;box-shadow:inset 
 .about .logo{width:74px;height:74px;margin:4px auto 8px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;background:linear-gradient(135deg,#ff1f4f,#8a0028);box-shadow:0 0 20px #ff1f4f99}
 .about button{display:block;width:100%;margin-top:8px;background:#ffffff0f;border:1px solid #ff1f4f66;text-align:left;word-break:break-all}
 .about small{display:block;color:#ff9db0}
+#list .picon{flex:none;width:58px;height:38px;object-fit:contain}
+#sigInfo{text-align:center}#sigInfo h3{font-size:20px}#sigInfo b{display:block;color:var(--y);margin:4px 0}#sigInfo small{color:#b9b4e0}
+.chip{font-size:12px;padding:6px 2px;background:#ffffff12}.chip.on{background:#ff1f4f}
+#ctxMenu .menuBox{max-height:92vh;overflow-y:auto}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+@font-face{font-family:Chakra;src:url(ChakraPetch-Bold.ttf)}
+#board{display:none;width:100%;border-radius:16px;margin:10px 0}#sig.board #board{display:block}#sig.board .classicOnly{display:none}
 </style>
 </head>
 <body>
@@ -166,6 +173,7 @@ nav button.on{background:#ff1f4f26;color:#fff;text-shadow:none;box-shadow:inset 
     <button onclick="ctxAction('stream')">Stream</button>
     <button onclick="ctxAction('m2')">Multi view: 2 channels</button>
     <button onclick="ctxAction('m4')">Multi view: 4 channels</button>
+    <button onclick="pickMulti()">Multi view: choose channels</button>
     <button class="cancel" onclick="closeCtxMenu()">Cancel</button>
   </div>
 </div>
@@ -180,7 +188,7 @@ nav button.on{background:#ff1f4f26;color:#fff;text-shadow:none;box-shadow:inset 
 </section>
 
 <section id="sig">
-  <div class="card"><svg id="gauge" viewBox="0 0 300 250"></svg><button id="style" class="r" style="width:100%">Red glass apple view</button></div>
+  <div class="card"><svg id="gauge" viewBox="0 0 300 250"></svg></div>
   <div class="card">SNR <b id="snrT">-</b><div class="bar"><i id="snrB" style="background:linear-gradient(90deg,#ff1f4f,#ffe000,#00e676)"></i></div>
   AGC <b id="agcT">-</b><div class="bar"><i id="agcB" style="background:linear-gradient(90deg,#1ea8ff,#b14dff,#ff2bd0)"></i></div></div>
   <div class="stats"><div>PEAK<b id="peak">-</b></div><div>BER<b id="ber">-</b></div><div>MIN<b id="min">-</b></div></div>
@@ -245,7 +253,7 @@ function draw(){const q=$('find').value.toLowerCase();let no=0;
     const play=el('button','','\u25B6');
     play.onclick=e=>{e.stopPropagation();stream(c.servicereference,name,epg[c.servicereference]||'',epgNext[c.servicereference]||'')};
     info.onclick=e=>{e.stopPropagation();openCtxMenu(c.servicereference,name)};
-    row.append(el('span','num',no),info,play);return row}).filter(Boolean).slice(0,300))}
+    row.dataset.ref=c.servicereference;row.dataset.name=name;row.append(el('span','num',no),info,play);return row}).filter(Boolean).slice(0,300))}
 $('pick').onclick=()=>{$('sheetTitle').textContent='Bouquets';const sel=$('bouquet');$('sheetList').replaceChildren(...[...sel.options].map(o=>{
     const b=el('button',o.value===sel.value?'on':'',o.textContent);
     b.onclick=()=>{sel.value=o.value;$('pickName').textContent=o.textContent;$('sheet').classList.remove('on');$('find').value='';loadList()};return b}));
@@ -281,9 +289,7 @@ window.pomZap=function(dir){
 };
 const nowPlaying=run(async()=>{const s=await api('/api/statusinfo');$('now').textContent='\u25CF On TV: '+(s.currservice_station||s.currservice_name||'-')});
 
-let orbView=localStorage.orb==='1',last=[null,0];
-function gauge(db,pct){last=[db,pct];const NS='http://www.w3.org/2000/svg',g=$('gauge');g.replaceChildren();
-  if(orbView){orb(g,db,pct);return}
+function gauge(db,pct){const NS='http://www.w3.org/2000/svg',g=$('gauge');g.replaceChildren();
   const add=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);g.append(e);return e};
   const v=db==null?pct/100:Math.min(db/20,1);
   for(let i=0;i<46;i++){const t=i/45,a=(135+t*270)*Math.PI/180,on=v>0&&t<=v,c='hsl('+Math.round(t*140)+',100%,52%)',r=on&&i%5==0?136:128;
@@ -295,7 +301,7 @@ async function poll(){if(busy||page!=='sig'||!cfg.ip||document.hidden)return;bus
   try{const s=await api('/api/signal'),snr=parseInt(s.snr)||0,agc=parseInt(s.agc)||0,d=parseFloat(s.snr_db??s.snrdb),db=isNaN(d)?null:d;
     gauge(db,snr);$('snrT').textContent=snr+'%';$('agcT').textContent=agc+'%';$('snrB').style.width=snr+'%';$('agcB').style.width=agc+'%';$('ber').textContent=s.ber??'-';
     const val=db!=null?db:snr;if(val>0){peak=Math.max(peak,val);low=Math.min(low,val);const u=db!=null?' dB':'%';$('peak').textContent=+peak.toFixed(1)+u;$('min').textContent=+low.toFixed(1)+u}
-    if(beeping&&snr>0)Pom.beep(30+snr*3)}catch(e){say('Signal: '+e.message)}busy=false}
+    agcNow=agc}catch(e){say('Signal: '+e.message)}busy=false}
 
 const grabShot=async()=>{say('Grabbing...');const data=await raw('/grab?format=jpg&r=1280&mode=all&t='+Date.now());
   if(!data.startsWith('/9j/'))throw new Error('the receiver did not send a picture');
@@ -386,7 +392,7 @@ $('remote').append(
     box('dpad',key('\u25B2',103,'u'),key('\u25C0',105,'l'),key('OK',352,'ok'),key('\u25B6',106,'rt'),key('\u25BC',108,'d')),
     box('rock',key('+',402),el('span','','CH'),key('\u2212',403))),
   box('rk',key('Audio',392),key('Exit',174),key('Help',138)),
-  box('rk',key('\u23EA',168),key('\u23EF',207),key('\u23E9',208),key('\u23F9',128),key('\u23FA',167),key('PVR',393)),
+  box('rk',key('\u23EA',168),key('\u23EF',207),key('\u23E9',208),key('\u23F9',128),key('\u23FA',167),key('PVR',366)),
   box('rk',key('TV',377),key('Radio',385),key('Text',388),key('Sub',370)),
   el('div','brand','PomStream'));
 
@@ -395,7 +401,7 @@ $('beep').onclick=()=>{beeping=!beeping;$('beep').textContent='Dish beep: '+(bee
 $('reset').onclick=()=>{peak=0;low=999;$('peak').textContent=$('min').textContent='-'};
 $('ip').value=cfg.ip;$('user').value=cfg.user;$('pass').value=cfg.pass;gauge(0,0);show('set');
 setInterval(()=>$('clock').innerHTML=new Date().toLocaleTimeString('en-GB')+'<br>'+new Date().toLocaleDateString('en-GB'),1000);
-setInterval(poll,1000);setInterval(()=>{if(page==='ch'&&cfg.ip&&!document.hidden)nowPlaying()},10000);
+setInterval(poll,600);setInterval(()=>{if(page==='ch'&&cfg.ip&&!document.hidden)nowPlaying()},10000);
 if(cfg.ip)connect();
 
 /* links shown in Settings: add or change lines here */
@@ -424,10 +430,8 @@ function orb(g,db,pct){const NS='http://www.w3.org/2000/svg',v=Math.max(0,Math.m
   [['0',180],['50',270],['100',360]].forEach(([t,a])=>{const [x,y]=P(a,132);add('text',{x,y:y+4,fill:'#ffcdd4','font-size':10,'text-anchor':'middle'},t)});
   add('text',{x:150,y:180,fill:'#fff','font-size':36,'font-weight':'bold','text-anchor':'middle'},db==null?pct+'%':db.toFixed(2)+' dB');
   add('text',{x:150,y:208,fill:'#ff8a9b','font-size':18,'text-anchor':'middle'},'SNR '+pct+'%')}
-function styleLabel(){$('style').textContent=orbView?'Classic view':'Red glass apple view'}
-$('style').onclick=()=>{orbView=!orbView;localStorage.orb=orbView?'1':'0';styleLabel();gauge(...last)};
-styleLabel();gauge(0,0);
 setInterval(()=>{if(page==='ch'&&cfg.ip&&!document.hidden)loadEpg()},60000);
 </script>
+<script src="extra.js"></script>
 </body>
 </html>

@@ -20,6 +20,8 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.graphics.BitmapFactory;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -68,7 +70,7 @@ public class MainActivity extends Activity {
     private LinearLayout topBar;
     private LinearLayout bottomBar;
     private FrameLayout root;
-    private final ExecutorService pool = Executors.newFixedThreadPool(3);
+    private final ExecutorService pool = Executors.newFixedThreadPool(8);
     private ToneGenerator tone;
     private Handler handler = new Handler();
     private Runnable hideOverlayRunnable;
@@ -77,7 +79,9 @@ public class MainActivity extends Activity {
     private String currentTitle = "";
     private String currentUser = "", currentPass = "";
     private boolean triedHls = false;
+    private ImageView playerLogo;
     private LinearLayout multiView;
+    private TextView multiAdd;
     private final List<ExoPlayer> multiPlayers = new ArrayList<>();
     private final List<TrackInfo> audioTracks = new ArrayList<>();
     private final List<TrackInfo> subtitleTracks = new ArrayList<>();
@@ -146,6 +150,10 @@ public class MainActivity extends Activity {
         subBtn.setOnClickListener(v -> showSubtitleDialog());
         topBar.addView(subBtn);
 
+        TextView addBtn = makeIcon("⊞");
+        addBtn.setOnClickListener(v -> web.evaluateJavascript("window.pomAdd()", null));
+        topBar.addView(addBtn);
+
         // audio icon
         TextView audioBtn = makeIcon("♪");
         audioBtn.setOnClickListener(v -> showAudioDialog());
@@ -205,6 +213,9 @@ public class MainActivity extends Activity {
         View spacer2 = new View(this);
         spacer2.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
         row1.addView(spacer2);
+
+        playerLogo = new ImageView(this);
+        row1.addView(playerLogo, new LinearLayout.LayoutParams(dp(72), dp(44)));
 
         playerTitle = new TextView(this);
         playerTitle.setTextColor(Color.WHITE);
@@ -453,11 +464,20 @@ public class MainActivity extends Activity {
         }
         web.setVisibility(View.GONE);
         root.addView(multiView, new FrameLayout.LayoutParams(-1, -1));
+        if (urls.length < 4) {
+            multiAdd = makeBigButton("+");
+            multiAdd.setOnClickListener(v -> web.evaluateJavascript("window.pomAdd()", null));
+            root.addView(multiAdd, new FrameLayout.LayoutParams(dp(52), dp(52), Gravity.TOP | Gravity.END));
+        }
     }
 
     private void stopMulti() {
         for (ExoPlayer p : multiPlayers) p.release();
         multiPlayers.clear();
+        if (multiAdd != null) {
+            root.removeView(multiAdd);
+            multiAdd = null;
+        }
         if (multiView != null) {
             root.removeView(multiView);
             multiView = null;
@@ -477,6 +497,7 @@ public class MainActivity extends Activity {
         currentUrl = url;
         currentTitle = title != null ? title : "Streaming";
         web.setVisibility(View.GONE);
+        playerLogo.setImageDrawable(null);
         playerView.setVisibility(View.VISIBLE);
         triedHls = false;
         load(false);
@@ -674,6 +695,24 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void multi(final String urls, final String names, final String user, final String pass) {
             runOnUiThread(() -> startMulti(urls.split("\n"), names.split("\n"), user, pass));
+        }
+
+        @JavascriptInterface
+        public void logo(final String base64) {
+            runOnUiThread(() -> {
+                try {
+                    byte[] data = Base64.decode(base64, Base64.DEFAULT);
+                    playerLogo.setImageBitmap(BitmapFactory.decodeByteArray(data, 0, data.length));
+                } catch (Exception e) { playerLogo.setImageDrawable(null); }
+            });
+        }
+
+        @JavascriptInterface
+        public void choose(final String names) {
+            runOnUiThread(() -> new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Add a picture")
+                    .setItems(names.split("\n"), (d, which) -> web.evaluateJavascript("window.pomPicked(" + which + ")", null))
+                    .show());
         }
 
         @JavascriptInterface
