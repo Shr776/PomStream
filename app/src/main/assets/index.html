@@ -129,6 +129,12 @@ nav button.on{background:#ff1f4f26;color:#fff;text-shadow:none;box-shadow:inset 
 .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 @font-face{font-family:Chakra;src:url(ChakraPetch-Bold.ttf)}
 #board{display:none;width:100%;border-radius:16px;margin:10px 0}#sig.board #board{display:block}#sig.board .classicOnly{display:none}
+body.tv{padding:0 0 0 118px}
+body.tv nav{top:0;bottom:0;right:auto;width:108px;flex-direction:column;justify-content:center;border-top:0}
+body.tv nav button{flex:none;padding:14px 0}
+body.tv #list{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-content:start}
+body.tv :focus{outline:3px solid #ffe600;outline-offset:2px}
+body.tv #sig.board #board{width:auto;max-width:100%;max-height:calc(100vh - 200px);display:block;margin:6px auto}
 </style>
 </head>
 <body>
