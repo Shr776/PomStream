@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;background:#0b0718;color:#fff;font:18px sans-serif;padding:16px 30px}h1{margin:0 0 10px;color:#ff1f4f;font-size:24px}
+button,input,select{font:inherit;color:#fff;background:#221a44;border:3px solid transparent;border-radius:10px;padding:10px;margin:4px}:focus{border-color:#ffe600;outline:0}
+#tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}#tiles button{height:32vh;margin:0}#list{display:grid;grid-template-columns:1fr 1fr 1fr}.hide{display:none}</style>
+<h1>PomStream AndroidTV</h1>
+<div id="home"><div id="tiles"></div><button id="go">Start</button><button id="clear">Clear</button><button id="cfg">Receiver</button></div>
+<div id="set" class="hide"><input id="ip" placeholder="Receiver IP"><input id="user" placeholder="User"><input id="pass" type="password" placeholder="Password"><button id="save">Save</button></div>
+<div id="pick" class="hide"><select id="bq"></select><button id="next">Next bouquet</button><div id="list"></div></div>
+<p id="msg"></p>
+<script>
+const $=i=>document.getElementById(i),waits={};let n=0,cfg=JSON.parse(localStorage.pom||'{}'),sel=JSON.parse(localStorage.tv4||'[null,null,null,null]'),slot=0;
+window.pomReply=(id,ok,d)=>{const w=waits[id];delete waits[id];if(w)ok?w[0](d):w[1]()};
+const api=p=>new Promise((a,b)=>{const id=String(++n);waits[id]=[d=>a(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(d),c=>c.charCodeAt(0))))),b];Pom.get(id,'http://'+cfg.ip+p,cfg.user||'',cfg.pass||'')});
+const show=v=>{['home','set','pick'].forEach(i=>$(i).classList.toggle('hide',i!==v));$('msg').textContent=''};
+const button=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;return b};
+function tiles(){$('tiles').replaceChildren(...sel.map((c,i)=>button(c?c.name:'+ Picture '+(i+1),()=>{slot=i;pick()})));localStorage.tv4=JSON.stringify(sel)}
+async function channels(){$('list').textContent='Loading...';try{const s=(await api('/api/getservices?sRef='+encodeURIComponent($('bq').value))).services;
+  $('list').replaceChildren(...s.filter(c=>!c.servicereference.startsWith('1:64:')).map(c=>button(c.servicename,()=>{sel[slot]={ref:c.servicereference,name:c.servicename};tiles();show('home');$('tiles').children[slot].focus()})))}catch(e){$('list').textContent='Cannot read channels'}}
+async function pick(){if(!cfg.ip){show('set');$('ip').focus();return}show('pick');
+  if(!$('bq').options.length)try{for(const b of (await api('/api/getservices')).services){const o=new Option(b.servicename,b.servicereference);$('bq').add(o)}}catch(e){show('home');$('msg').textContent='Cannot reach the receiver';return}
+  await channels();$('next').focus()}
+const url=r=>{const u=r.split(':')[10]||'';if(/(:|%3a)\/\//i.test(u))return decodeURIComponent(u);return 'http://'+cfg.ip.split(':')[0]+':8001/'+encodeURIComponent(r).replace(/%3A/g,':')};
+$('go').onclick=()=>{const l=sel.filter(Boolean);if(l.length)Pom.multi(l.map(c=>url(c.ref)).join('\n'),l.map(c=>c.name).join('\n'),cfg.user||'',cfg.pass||'')};
+$('clear').onclick=()=>{sel=[null,null,null,null];tiles()};
+$('cfg').onclick=()=>{['ip','user','pass'].forEach(k=>$(k).value=cfg[k]||'');show('set');$('ip').focus()};
+$('save').onclick=()=>{['ip','user','pass'].forEach(k=>cfg[k]=$(k).value.trim());localStorage.pom=JSON.stringify(cfg);$('bq').length=0;show('home');$('go').focus()};
+$('next').onclick=()=>{$('bq').selectedIndex=($('bq').selectedIndex+1)%$('bq').options.length;channels()};
+window.pomAdd=()=>{};
+window.tvBack=()=>{if($('home').classList.contains('hide')){show('home');$('go').focus();return true}return false};
+window.tvKey=k=>{const all=[...document.querySelectorAll('button,input')].filter(e=>e.getClientRects().length),cur=document.activeElement;
+  if(!all.includes(cur)){all[0]&&all[0].focus();return ''}
+  if(k==='ok'){if(cur.tagName==='INPUT')return 'input';cur.click();return ''}
+  const c=e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]},[a,b]=c(cur);let best,score=1e9;
+  for(const e of all){const [p,q]=c(e),dx=p-a,dy=q-b,m={up:-dy,down:dy,left:-dx,right:dx}[k],s=k==='up'||k==='down'?Math.abs(dx):Math.abs(dy);if(e!==cur&&m>4&&m+s*3<score){best=e;score=m+s*3}}
+  if(best){best.focus();best.scrollIntoView({block:'nearest'})}return ''};
+tiles();setTimeout(()=>$('tiles').children[0].focus(),300);
+</script>

@@ -135,6 +135,15 @@ body.tv nav button{flex:none;padding:14px 0}
 body.tv #list{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-content:start}
 body.tv :focus{outline:3px solid #ffe600;outline-offset:2px}
 body.tv #sig.board #board{width:auto;max-width:100%;max-height:calc(100vh - 200px);display:block;margin:6px auto}
+nav{display:none!important}
+#menu{font-size:24px;background:none;border:0;padding:0 12px 0 0;color:#fff}
+#shade{position:fixed;inset:0;background:#0009;opacity:0;pointer-events:none;transition:opacity .2s;z-index:40}#shade.open{opacity:1;pointer-events:auto}
+#drawer{position:fixed;top:0;bottom:0;left:0;width:74%;max-width:300px;background:#160c2e;z-index:41;transform:translateX(-105%);transition:transform .22s ease-out;overflow-y:auto;padding:18px 10px}
+#drawer.open{transform:none}#drawer h2{color:#ff1f4f;margin:6px 8px 14px}#drawer button{display:block;width:100%;text-align:left;background:none;border:0;padding:13px 12px;font-size:16px}
+#power .wide,#movies .wide,#panel .wide{margin-top:8px}
+#term{background:#000;color:#3dff8a;height:48vh;overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:11px;padding:10px;border-radius:12px}
+.plogo{width:56px;height:56px;border-radius:14px;background:linear-gradient(135deg,#ff1f4f,#8e2bff);display:flex;align-items:center;justify-content:center;font-weight:800}
+#sheetList button:disabled,#panel button:disabled{opacity:.35}#sheetList button.on{background:#ff1f4f}
 </style>
 </head>
 <body>
@@ -439,5 +448,6 @@ function orb(g,db,pct){const NS='http://www.w3.org/2000/svg',v=Math.max(0,Math.m
 setInterval(()=>{if(page==='ch'&&cfg.ip&&!document.hidden)loadEpg()},60000);
 </script>
 <script src="extra.js"></script>
+<script src="pro.js"></script>
 </body>
 </html>

@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
         web.getSettings().setDomStorageEnabled(true);
         web.setBackgroundColor(0xFF0B0720);
         web.addJavascriptInterface(new Bridge(), "Pom");
-        web.loadUrl("file:///android_asset/index.html");
+        web.loadUrl("file:///android_asset/" + (isTv() ? "tv.html" : "index.html"));
         root.addView(web);
 
         playerView = new PlayerView(this);
@@ -654,6 +654,78 @@ public class MainActivity extends Activity {
         else super.onBackPressed();
     }
 
+    private volatile java.net.Socket telnetSocket;
+    private volatile java.util.concurrent.LinkedBlockingQueue<String> telnetQueue;
+
+    private void toPage(String script) {
+        web.post(() -> web.evaluateJavascript(script, null));
+    }
+
+    /* minimal telnet client: refuses all options, logs in, then sends queued lines */
+    private void runTelnet(String host, String user, String pass,
+                           java.util.concurrent.LinkedBlockingQueue<String> queue) {
+        try (java.net.Socket socket = new java.net.Socket()) {
+            socket.connect(new java.net.InetSocketAddress(host, 23), 6000);
+            telnetSocket = socket;
+            socket.setSoTimeout(250);
+            java.io.InputStream in = socket.getInputStream();
+            java.io.OutputStream os = socket.getOutputStream();
+            StringBuilder seen = new StringBuilder();
+            boolean sentUser = false, sentPass = false, ready = false;
+            byte[] buffer = new byte[2048];
+            int state = 0, verb = 0;
+            while (telnetQueue == queue) {
+                int n = 0;
+                try {
+                    n = in.read(buffer);
+                    if (n < 0) break;
+                } catch (java.net.SocketTimeoutException ignored) { }
+                java.io.ByteArrayOutputStream text = new java.io.ByteArrayOutputStream();
+                for (int i = 0; i < n; i++) {
+                    int b = buffer[i] & 255;
+                    if (state == 0) {
+                        if (b == 255) state = 1;
+                        else text.write(b);
+                    } else if (state == 1) {
+                        verb = b;
+                        state = b >= 251 && b <= 254 ? 2 : 0;
+                    } else {
+                        if (verb == 253) os.write(new byte[]{(byte) 255, (byte) 252, (byte) b});
+                        if (verb == 251) os.write(new byte[]{(byte) 255, (byte) 254, (byte) b});
+                        state = 0;
+                    }
+                }
+                if (text.size() > 0) {
+                    seen.append(new String(text.toByteArray(), StandardCharsets.UTF_8));
+                    if (seen.length() > 400) seen.delete(0, seen.length() - 400);
+                    toPage("window.telnetOut&&telnetOut('" + Base64.encodeToString(text.toByteArray(), Base64.NO_WRAP) + "')");
+                }
+                String tail = seen.toString();
+                if (!ready) {
+                    if (!sentUser && tail.contains("login:")) {
+                        os.write((user + "\n").getBytes(StandardCharsets.UTF_8));
+                        sentUser = true;
+                        seen.setLength(0);
+                    } else if (!sentPass && tail.contains("assword:")) {
+                        os.write((pass + "\n").getBytes(StandardCharsets.UTF_8));
+                        sentPass = true;
+                        seen.setLength(0);
+                    } else if (tail.contains("# ") || tail.contains("$ ")) ready = true;
+                } else {
+                    String line = queue.poll();
+                    if (line != null) os.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+                }
+                os.flush();
+            }
+        } catch (Exception e) {
+            toast("Telnet: " + e.getMessage());
+        }
+        if (telnetQueue == queue) {
+            telnetQueue = null;
+            toPage("window.telnetClosed&&telnetClosed()");
+        }
+    }
+
     private boolean isTv() {
         return getPackageName().endsWith(".tv");
     }
@@ -901,6 +973,25 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean isTv() { return MainActivity.this.isTv(); }
+
+        @JavascriptInterface
+        public void telnet(final String host, final String user, final String pass) {
+            telnetClose();
+            final java.util.concurrent.LinkedBlockingQueue<String> queue = new java.util.concurrent.LinkedBlockingQueue<>();
+            telnetQueue = queue;
+            new Thread(() -> runTelnet(host, user, pass, queue)).start();
+        }
+
+        @JavascriptInterface
+        public void telnetSend(final String line) {
+            if (telnetQueue != null) telnetQueue.offer(line);
+        }
+
+        @JavascriptInterface
+        public void telnetClose() {
+            telnetQueue = null;
+            try { if (telnetSocket != null) telnetSocket.close(); } catch (Exception ignored) { }
+        }
 
         @JavascriptInterface
         public void logo(final String base64) {

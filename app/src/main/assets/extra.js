@@ -134,7 +134,8 @@ let playing=[],choices=[];
 const classicStream=window.stream;
 window.stream=(ref,t,p,n)=>{playing=[ref];classicStream(ref,t,p,n);
   const c=channels.find(c=>c.servicereference===ref);picon(ref,c?clean(c.servicename):t||'').then(d=>{if(playing[0]===ref)Pom.logo(d)})};
-const nameOf=r=>clean((channels.find(c=>c.servicereference===r)||{}).servicename||'Channel');
+function nameOf(r){return nameOf_(r)}
+const nameOf_=r=>clean((channels.find(c=>c.servicereference===r)||{}).servicename||'Channel');
 const urlOf=r=>iptv(r)||dvbUrl(r);
 const band=t=>t.pos+':'+('HL'.includes(t.pol)?'H':'V')+(t.freq>=11700?'hi':'lo');
 /* 0 same frequency, 1 same satellite, band and polarity, 2 other */
